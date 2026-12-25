@@ -317,8 +317,9 @@ class DiagnosticRequestTest {
         assertThat(request.getSeverity()).isEqualTo("warning");
     }
 
+    /** Repairs are sent to this address, and a station is only reached by its number. */
     @Test
-    void fromAlertEventUsesStationNameWhenAvailable() {
+    void fromAlertEventNamesTheStationByItsNumberEvenWhenItHasAName() {
         AlertEvent alert = AlertEvent.builder()
                 .stationId(42L)
                 .stationName("MyStation")
@@ -330,7 +331,7 @@ class DiagnosticRequestTest {
 
         DiagnosticRequest request = DiagnosticRequest.fromAlertEvent(alert);
 
-        assertThat(request.getStationId()).isEqualTo("MyStation");
+        assertThat(request.getStationId()).isEqualTo("STATION-42");
     }
 
     @Test

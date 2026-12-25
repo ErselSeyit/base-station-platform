@@ -97,7 +97,7 @@ public class DiagnosticRequest {
         String alertRuleName = Objects.requireNonNullElse(alert.getAlertRuleName(), "Unknown rule");
 
         Builder builder = DiagnosticRequest.builder()
-                .stationId(Objects.requireNonNullElseGet(alert.getStationName(), () -> "STATION-" + alert.getStationId()))
+                .stationId("STATION-" + alert.getStationId())
                 .category(category)
                 .severity(severity.toLowerCase())
                 .code(code)
