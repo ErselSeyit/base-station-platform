@@ -92,7 +92,6 @@ public interface MetricDataRepository extends MongoRepository<MetricData, String
      * @param stationId the station ID (must not be null)
      * @return Optional containing the latest metric data, or empty if none found
      */
-    @Query(value = "{ 'stationId': ?0 }", sort = "{ 'timestamp': -1 }")
     Optional<MetricData> findTopByStationIdOrderByTimestampDesc(Long stationId);
     
     /**
