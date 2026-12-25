@@ -5,8 +5,6 @@ import io.github.erselseyit.basestation.monitoring.model.ThresholdConfig;
 import io.github.erselseyit.basestation.monitoring.service.ThresholdConfigService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -154,10 +153,10 @@ public class ThresholdConfigController {
     @PreAuthorize(Roles.HAS_ADMIN)
     public ResponseEntity<ThresholdConfig> createConfig(
             @RequestBody ThresholdConfig config,
-            @AuthenticationPrincipal UserDetails user) {
+            Principal user) {
         ThresholdConfig saved = thresholdService.saveConfig(
                 Objects.requireNonNull(config, MSG_CONFIG_NULL),
-                user.getUsername());
+                user.getName());
         return ResponseEntity.ok(saved);
     }
 
@@ -175,11 +174,11 @@ public class ThresholdConfigController {
     public ResponseEntity<ThresholdConfig> updateConfig(
             @PathVariable String configType,
             @RequestBody ThresholdConfig config,
-            @AuthenticationPrincipal UserDetails user) {
+            Principal user) {
         // Ensure configType matches the path
         config.setConfigType(Objects.requireNonNull(configType, MSG_CONFIG_TYPE_NULL));
 
-        ThresholdConfig saved = thresholdService.saveConfig(config, user.getUsername());
+        ThresholdConfig saved = thresholdService.saveConfig(config, user.getName());
         return ResponseEntity.ok(saved);
     }
 
@@ -197,11 +196,11 @@ public class ThresholdConfigController {
     public ResponseEntity<ThresholdConfig> updateThresholds(
             @PathVariable String configType,
             @RequestBody Map<String, Double> thresholds,
-            @AuthenticationPrincipal UserDetails user) {
+            Principal user) {
         return thresholdService.updateThresholds(
                 Objects.requireNonNull(configType, MSG_CONFIG_TYPE_NULL),
                 Objects.requireNonNull(thresholds, "Thresholds cannot be null"),
-                user.getUsername())
+                user.getName())
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

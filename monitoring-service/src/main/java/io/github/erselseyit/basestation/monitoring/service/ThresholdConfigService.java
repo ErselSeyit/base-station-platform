@@ -53,14 +53,11 @@ public class ThresholdConfigService {
 
     /**
      * Get a single threshold configuration by type.
-     * Results are cached in Redis.
      *
      * @param configType Configuration type (e.g., "health", "equipment.temperature")
      * @return Optional containing the config if found
      */
-    @Cacheable(value = THRESHOLD_CACHE, key = "#configType")
     public Optional<ThresholdConfig> getConfig(String configType) {
-        log.debug("Cache miss for configType: {}, loading from MongoDB", configType);
         return repository.findByConfigType(configType);
     }
 
@@ -175,6 +172,7 @@ public class ThresholdConfigService {
     @Transactional
     @CacheEvict(value = THRESHOLD_CACHE, allEntries = true)
     public ThresholdConfig saveConfig(ThresholdConfig config, String updatedBy) {
+        repository.findByConfigType(config.getConfigType()).ifPresent(existing -> replace(existing, config));
         config.setUpdatedBy(updatedBy);
         config.setUpdatedAt(LocalDateTime.now());
 
@@ -185,6 +183,17 @@ public class ThresholdConfigService {
         broadcastThresholdUpdate(saved.getConfigType());
 
         return saved;
+    }
+
+    /**
+     * Makes the new configuration take the place of the existing one. A version that
+     * the caller sent stays, so a change that is based on an old version is refused.
+     */
+    private static void replace(ThresholdConfig existing, ThresholdConfig config) {
+        config.setId(existing.getId());
+        if (config.getVersion() == null) {
+            config.setVersion(existing.getVersion());
+        }
     }
 
     /**
