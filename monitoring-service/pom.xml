@@ -164,6 +164,8 @@
                 <extensions>true</extensions>
                 <configuration>
                     <testFramework>JUNIT5</testFramework>
+                    <!-- Without this, a second build without "clean" skips these tests silently. -->
+                    <incrementalContractTests>false</incrementalContractTests>
                     <baseClassForTests>
                         io.github.erselseyit.basestation.monitoring.contract.MonitoringContractTestBase
                     </baseClassForTests>

@@ -7,7 +7,7 @@ has its own build and test loop; CI runs all of them.
 
 | Area | Build | Test |
 |------|-------|------|
-| Java (7 modules) | `mvn -q compile` | `mvn test -Ddemo.mode=true` (per module: `mvn test -pl <module> -am`) |
+| Java (7 modules) | `mvn -q compile` | `mvn test` (needs Docker, without it add `-Ddemo.mode=true`; per module: `mvn test -pl <module> -am`) |
 | Go (edge-bridge) | `cd edge-bridge && go build ./...` | `go test -race ./...` |
 | C (device-protocol-c) | `make -C device-protocol-c` | `make -C device-protocol-c test` |
 | Python (ai-diagnostic) | — | `cd ai-diagnostic && python -m pytest -q` |
