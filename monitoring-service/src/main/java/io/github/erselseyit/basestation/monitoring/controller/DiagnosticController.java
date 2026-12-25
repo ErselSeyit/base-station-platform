@@ -213,6 +213,7 @@ public class DiagnosticController {
      * This automatically updates the learning engine based on whether the command succeeded.
      */
     @PostMapping("/{sessionId}/command-result")
+    @PreAuthorize(Roles.HAS_SERVICE)
     public ResponseEntity<Map<String, Object>> receiveCommandResult(
             @PathVariable String sessionId,
             @Valid @RequestBody CommandResultNotification notification) {
@@ -251,6 +252,7 @@ public class DiagnosticController {
      * Looks up the diagnostic session by problemId and auto-submits feedback.
      */
     @PostMapping("/by-problem/{problemId}/healing-result")
+    @PreAuthorize(Roles.HAS_SERVICE)
     public ResponseEntity<Map<String, Object>> receiveHealingResult(
             @PathVariable String problemId,
             @Valid @RequestBody HealingResultNotification notification) {
