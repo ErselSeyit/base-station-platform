@@ -9,6 +9,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -25,6 +26,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import io.github.erselseyit.basestation.common.dto.DiagnosticResolutionEvent;
 import io.github.erselseyit.basestation.common.dto.DiagnosticResponse;
@@ -144,6 +146,40 @@ class DiagnosticSessionServiceTest {
         assertThat(session.getStatus()).isEqualTo(DiagnosticStatus.PENDING_CONFIRMATION);
         verify(sessions, never()).findByStatusOrderByCreatedAtDesc(DiagnosticStatus.PENDING_CONFIRMATION);
         verifyNoInteractions(learning);
+    }
+
+    @Test
+    @DisplayName("A diagnosis is not lost when another alarm changes the problem at the same moment")
+    void diagnosis_SurvivesAnAlarmAtTheSameMoment() {
+        DiagnosticSession asItIsNow = session(DiagnosticStatus.DETECTED, 0);
+        when(sessions.findByProblemId("PROB-1"))
+                .thenReturn(Optional.of(session(DiagnosticStatus.DETECTED, 0)), Optional.of(asItIsNow));
+        changedOnceMeanwhile();
+
+        service.recordDiagnosis("PROB-1", diagnosis("low", 0.95));
+
+        assertThat(asItIsNow.getStatus()).isEqualTo(DiagnosticStatus.APPLIED);
+        assertThat(asItIsNow.getAiSolution().getAction()).isEqualTo("cool the unit");
+    }
+
+    @Test
+    @DisplayName("A result is not lost either, and still counts once")
+    void result_SurvivesAnAlarmAtTheSameMoment() {
+        DiagnosticSession asItIsNow = session(DiagnosticStatus.APPLIED, 1);
+        when(sessions.findById("s-1"))
+                .thenReturn(Optional.of(session(DiagnosticStatus.APPLIED, 1)), Optional.of(asItIsNow));
+        changedOnceMeanwhile();
+
+        service.submitFeedback("s-1", true, 5, null, "answer of the tower", "system-healing");
+
+        assertThat(asItIsNow.getStatus()).isEqualTo(DiagnosticStatus.RESOLVED);
+        verify(learning).updateLearningPattern(asItIsNow, true, 5);
+        verifyNoMoreInteractions(learning);
+    }
+
+    private void changedOnceMeanwhile() {
+        when(sessions.save(any()))
+                .thenThrow(new OptimisticLockingFailureException("changed meanwhile")).then(returnsFirstArg());
     }
 
     private void open(DiagnosticStatus status, DiagnosticSession... found) {

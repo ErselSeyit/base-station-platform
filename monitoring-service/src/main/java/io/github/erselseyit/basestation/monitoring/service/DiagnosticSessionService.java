@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.data.domain.PageRequest;
@@ -60,6 +61,7 @@ public class DiagnosticSessionService {
     private static final String DEFAULT_SEVERITY = "medium";
     private static final String DEFAULT_CATEGORY = "unknown";
     private static final String UNKNOWN_METRIC_KEY = "unknown_metric";
+    private static final int MAX_SAVE_ATTEMPTS = 3;
 
     /**
      * Creates a new diagnostic session from an alert event, or returns existing active session.
@@ -128,7 +130,7 @@ public class DiagnosticSessionService {
             return saved;
         } catch (DuplicateKeyException e) {
             // Race condition: Another thread created a session for the same station+problemCode
-            // This is caught by the unique partial index on active sessions
+            // This is caught by the unique partial index on active sessions (see OpenSessionIndex)
             log.debug("Race condition detected - another thread created session for station {} problem {}",
                     stationId, problemCode);
             // Return the existing session created by the other thread
@@ -191,6 +193,25 @@ public class DiagnosticSessionService {
      */
     @Transactional
     public Optional<DiagnosticSession> recordDiagnosis(String problemId, DiagnosticResponse diagnosis) {
+        return onCurrentSession(problemId, () -> tryRecordDiagnosis(problemId, diagnosis));
+    }
+
+    /**
+     * Repeats a change when the session was changed by someone else before it could be saved. Often that is
+     * only another alarm for the same problem, and without this the diagnosis or the result would be lost.
+     */
+    private Optional<DiagnosticSession> onCurrentSession(String id, Supplier<Optional<DiagnosticSession>> change) {
+        for (int attempt = 1; attempt < MAX_SAVE_ATTEMPTS; attempt++) {
+            try {
+                return change.get();
+            } catch (OptimisticLockingFailureException e) {
+                log.info("Session {} was changed meanwhile, trying again with its current state", id);
+            }
+        }
+        return change.get();
+    }
+
+    private Optional<DiagnosticSession> tryRecordDiagnosis(String problemId, DiagnosticResponse diagnosis) {
         Optional<DiagnosticSession> sessionOpt = sessionRepository.findByProblemId(problemId);
         if (sessionOpt.isEmpty()) {
             log.warn("No session found for problem ID: {}", problemId);
@@ -234,16 +255,9 @@ public class DiagnosticSessionService {
                     session.getId(), solution.getConfidence(), solution.getRiskLevel());
         }
 
-        try {
-            DiagnosticSession saved = sessionRepository.save(session);
-            log.info("Saved diagnostic session {} with status={}", saved.getProblemId(), saved.getStatus());
-            return Objects.requireNonNull(Optional.of(saved));
-        } catch (OptimisticLockingFailureException e) {
-            // Another thread modified the session - this is expected in concurrent scenarios
-            log.info("Optimistic locking conflict for session {} - another thread processed it first", problemId);
-            // Return the current state from database
-            return sessionRepository.findByProblemId(problemId);
-        }
+        DiagnosticSession saved = sessionRepository.save(session);
+        log.info("Saved diagnostic session {} with status={}", saved.getProblemId(), saved.getStatus());
+        return Objects.requireNonNull(Optional.of(saved));
     }
 
     /**
@@ -338,6 +352,13 @@ public class DiagnosticSessionService {
     public Optional<DiagnosticSession> submitFeedback(String sessionId, boolean wasEffective,
                                                        @Nullable Integer rating, @Nullable String operatorNotes,
                                                        @Nullable String actualOutcome, String confirmedBy) {
+        return onCurrentSession(sessionId, () -> trySubmitFeedback(
+                sessionId, wasEffective, rating, operatorNotes, actualOutcome, confirmedBy));
+    }
+
+    private Optional<DiagnosticSession> trySubmitFeedback(String sessionId, boolean wasEffective,
+                                                          @Nullable Integer rating, @Nullable String operatorNotes,
+                                                          @Nullable String actualOutcome, String confirmedBy) {
         Optional<DiagnosticSession> sessionOpt = sessionRepository.findById(sessionId);
         if (sessionOpt.isEmpty()) {
             log.warn("No session found for ID: {}", sessionId);
