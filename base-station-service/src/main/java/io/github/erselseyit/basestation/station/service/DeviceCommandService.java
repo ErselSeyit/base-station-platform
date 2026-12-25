@@ -1,5 +1,6 @@
 package io.github.erselseyit.basestation.station.service;
 
+import io.github.erselseyit.basestation.common.security.ServiceCallSigner;
 import io.github.erselseyit.basestation.station.model.DeviceCommand;
 import io.github.erselseyit.basestation.station.model.DeviceCommand.CommandSource;
 import io.github.erselseyit.basestation.station.model.DeviceCommand.CommandStatus;
@@ -43,9 +44,11 @@ public class DeviceCommandService {
     @Value("${monitoring.service.url:http://monitoring-service:8082}")
     private String monitoringServiceUrl;
 
-    public DeviceCommandService(DeviceCommandRepository repository, RestClient.Builder restClientBuilder) {
+    public DeviceCommandService(DeviceCommandRepository repository, RestClient.Builder restClientBuilder,
+            ServiceCallSigner callSigner) {
         this.repository = repository;
-        this.restClient = restClientBuilder.build();
+        // Talks to the monitoring service only.
+        this.restClient = restClientBuilder.requestInterceptor(callSigner).build();
     }
 
     /**

@@ -1,5 +1,6 @@
 package io.github.erselseyit.basestation.monitoring.service;
 
+import io.github.erselseyit.basestation.common.security.ServiceCallSigner;
 import io.github.erselseyit.basestation.monitoring.model.SONRecommendation;
 import io.github.erselseyit.basestation.monitoring.model.SONRecommendation.SONFunction;
 import io.github.erselseyit.basestation.monitoring.model.SONRecommendation.SONStatus;
@@ -47,8 +48,9 @@ class SONServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(restClientBuilder.requestInterceptor(any())).thenReturn(restClientBuilder);
         when(restClientBuilder.build()).thenReturn(restClient);
-        sonService = new SONService(repository, restClientBuilder);
+        sonService = new SONService(repository, restClientBuilder, new ServiceCallSigner("monitoring-service", "secret"));
     }
 
     private SONRecommendation createTestRecommendation() {

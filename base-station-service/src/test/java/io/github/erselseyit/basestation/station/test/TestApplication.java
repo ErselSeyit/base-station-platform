@@ -8,6 +8,7 @@ import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfigur
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
 
+import io.github.erselseyit.basestation.common.security.ServiceCallSigner;
 import io.github.erselseyit.basestation.station.client.MonitoringServiceClient;
 import io.github.erselseyit.basestation.station.config.CircuitBreakerConfiguration;
 
@@ -22,7 +23,8 @@ import io.github.erselseyit.basestation.station.config.CircuitBreakerConfigurati
 )
 @Import({
         MonitoringServiceClient.class,
-        CircuitBreakerConfiguration.class
+        CircuitBreakerConfiguration.class,
+        ServiceCallSigner.class
 })
 public class TestApplication {
     public static void main(String[] args) {

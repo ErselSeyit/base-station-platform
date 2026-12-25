@@ -26,6 +26,7 @@ import static io.github.erselseyit.basestation.common.constants.JsonResponseKeys
 import static io.github.erselseyit.basestation.common.constants.PublicEndpoints.ACTUATOR_HEALTH;
 import static io.github.erselseyit.basestation.common.constants.ServiceNames.MONITORING_SERVICE;
 
+import io.github.erselseyit.basestation.common.security.ServiceCallSigner;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import io.github.resilience4j.timelimiter.annotation.TimeLimiter;
@@ -60,11 +61,13 @@ public class MonitoringServiceClient {
 
     public MonitoringServiceClient(
             RestClient.Builder restClientBuilder,
-            @Value("${monitoring.service.url:http://localhost:8082}") @NonNull String monitoringServiceUrl) {
+            @Value("${monitoring.service.url:http://localhost:8082}") @NonNull String monitoringServiceUrl,
+            ServiceCallSigner callSigner) {
         this.monitoringServiceUrl = Objects.requireNonNull(monitoringServiceUrl,
                 "Monitoring service URL must not be null");
         this.restClient = restClientBuilder
                 .baseUrl(this.monitoringServiceUrl)
+                .requestInterceptor(callSigner)
                 .build();
     }
 

@@ -3,6 +3,7 @@ package io.github.erselseyit.basestation.monitoring.service;
 import static io.github.erselseyit.basestation.common.constants.TimeConstants.MILLIS_PER_HOUR;
 import static io.github.erselseyit.basestation.common.constants.TimeConstants.MILLIS_PER_MINUTE;
 
+import io.github.erselseyit.basestation.common.security.ServiceCallSigner;
 import io.github.erselseyit.basestation.monitoring.model.SONRecommendation;
 import io.github.erselseyit.basestation.monitoring.model.SONRecommendation.SONFunction;
 import io.github.erselseyit.basestation.monitoring.model.SONRecommendation.SONStatus;
@@ -38,9 +39,10 @@ public class SONService {
     @Value("${base-station.service.url:http://base-station-service:8081}")
     private String baseStationServiceUrl;
 
-    public SONService(SONRecommendationRepository repository, RestClient.Builder restClientBuilder) {
+    public SONService(SONRecommendationRepository repository, RestClient.Builder restClientBuilder,
+            ServiceCallSigner callSigner) {
         this.repository = repository;
-        this.restClient = restClientBuilder.build();
+        this.restClient = restClientBuilder.requestInterceptor(callSigner).build();
     }
 
     // ========================================================================
