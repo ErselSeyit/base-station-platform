@@ -225,6 +225,23 @@ class TestSelfHealingServiceApprove:
         assert result is None
 
 
+class TestSelfHealingServiceWaiting:
+
+    @pytest.mark.parametrize("risk", [RiskLevel.HIGH, RiskLevel.CRITICAL])
+    def test_risky_action_runs_only_after_approval_even_if_it_asks_to_run_by_itself(self, risk):
+        service = SelfHealingService()
+        service._execute_action = MagicMock()
+        action = _make_action(risk_level=risk, auto_execute=True)
+
+        service.submit_action(action)
+        service._process_pending_actions()
+        service._execute_action.assert_not_called()
+
+        service.approve_action(action.id, approved_by="admin")
+        service._process_pending_actions()
+        service._execute_action.assert_called_once_with(action)
+
+
 class TestSelfHealingServiceStats:
 
     def test_get_stats_initial_values(self):

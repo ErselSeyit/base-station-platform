@@ -294,7 +294,7 @@ ai-diagnostic/
 │       ├── threshold_client.py         # Threshold config client
 │       ├── thresholds.py               # Threshold evaluation
 │       └── validation.py               # Input validation
-├── tests/                              # Pytest suite (227 tests)
+├── tests/                              # Pytest suite (229 tests)
 │   ├── conftest.py
 │   ├── test_diagnostic_service_core.py # models/backends/learning/cloud client
 │   ├── test_transport_adapters.py      # TCP/Serial via fake sockets
