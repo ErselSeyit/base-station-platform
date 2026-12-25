@@ -165,6 +165,36 @@ class AlarmManagementControllerTest {
             .andExpect(status().isNotFound());
     }
 
+    @Test
+    void patchAlarm_WithAWrongValue_Returns400AndSaysWhy() throws Exception {
+        String why = "perceivedSeverity must be one of [critical, major]";
+        when(alarmService.patch(eq("alarm-1"), any())).thenThrow(new IllegalArgumentException(why));
+
+        mockMvc.perform(patch("/tmf-api/alarmManagement/v4/alarm/alarm-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("perceivedSeverity", "terrible"))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.details").value(why));
+    }
+
+    @Test
+    void groupAcknowledge_WithoutAList_Returns400() throws Exception {
+        mockMvc.perform(post("/tmf-api/alarmManagement/v4/alarm/groupAck")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.details").value("alarmIds must be a list of texts"));
+    }
+
+    @Test
+    void createAlarm_WithAnUnknownSeverity_Returns400() throws Exception {
+        mockMvc.perform(post("/tmf-api/alarmManagement/v4/alarm")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("perceivedSeverity", "terrible"))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorId").isNotEmpty());
+    }
+
     // ========== DELETE /alarm/{id} Tests ==========
 
     @Test

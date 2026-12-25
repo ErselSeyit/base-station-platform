@@ -18,10 +18,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -147,7 +146,7 @@ public class SONController {
     public ResponseEntity<SONRecommendation> approve(
             @Parameter(description = "Recommendation ID")
             @PathVariable String id,
-            @AuthenticationPrincipal @Nullable UserDetails user) {
+            @Nullable Principal user) {
 
         String username = getUsername(user);
 
@@ -172,7 +171,7 @@ public class SONController {
             @Parameter(description = "Recommendation ID")
             @PathVariable String id,
             @Valid @RequestBody RejectRequest request,
-            @AuthenticationPrincipal @Nullable UserDetails user) {
+            @Nullable Principal user) {
 
         String username = getUsername(user);
 
@@ -198,7 +197,7 @@ public class SONController {
             @Parameter(description = "Recommendation ID")
             @PathVariable String id,
             @Valid @RequestBody RollbackRequest request,
-            @AuthenticationPrincipal @Nullable UserDetails user) {
+            @Nullable Principal user) {
 
         String username = getUsername(user);
 
@@ -318,10 +317,10 @@ public class SONController {
     // Helper Methods
     // ========================================================================
 
-    private String getUsername(@Nullable UserDetails user) {
+    private String getUsername(@Nullable Principal user) {
         return Objects.requireNonNull(
                 Optional.ofNullable(user)
-                        .map(UserDetails::getUsername)
+                        .map(Principal::getName)
                         .orElse(Roles.ANONYMOUS_USER));
     }
 

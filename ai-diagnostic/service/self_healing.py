@@ -182,6 +182,9 @@ class SelfHealingService:
                 action.auto_execute and
                 self.AUTO_EXECUTE_POLICY.get(action.risk_level, False)
             )
+            # The worker runs every action that carries this mark. A risky one
+            # loses it here, and only an approval gives it back.
+            action.auto_execute = can_auto
 
             if can_auto:
                 self.stats["auto_executed"] += 1

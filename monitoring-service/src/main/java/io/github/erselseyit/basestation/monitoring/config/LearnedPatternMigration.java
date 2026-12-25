@@ -41,9 +41,6 @@ public class LearnedPatternMigration {
     @EventListener(ApplicationReadyEvent.class)
     public void deduplicatePatterns() {
         List<LearnedPattern> allPatterns = mongoTemplate.findAll(LearnedPattern.class);
-        if (allPatterns.isEmpty()) {
-            return;
-        }
 
         // Group by problemCode
         Map<String, List<LearnedPattern>> grouped = allPatterns.stream()

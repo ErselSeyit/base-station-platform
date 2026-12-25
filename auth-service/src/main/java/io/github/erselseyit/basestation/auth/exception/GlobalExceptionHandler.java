@@ -16,6 +16,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -195,14 +197,27 @@ public class GlobalExceptionHandler {
                                                 "Invalid request body format"));
         }
 
+        @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+        public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(
+                        HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+                log.debug("Content type {} not supported for {}", ex.getContentType(), request.getRequestURI());
+
+                return ResponseEntity
+                                .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                                .body(ErrorResponse.of(
+                                                ErrorCode.VAL_INVALID_FORMAT,
+                                                request.getRequestURI(),
+                                                "Content type not supported"));
+        }
+
         // ========================================================================
         // Resource Errors
         // ========================================================================
 
-        @ExceptionHandler(NoHandlerFoundException.class)
+        @ExceptionHandler({ NoHandlerFoundException.class, NoResourceFoundException.class })
         public ResponseEntity<ErrorResponse> handleNotFound(
-                        NoHandlerFoundException ex, HttpServletRequest request) {
-                log.debug("No handler found for {} {}", ex.getHttpMethod(), ex.getRequestURL());
+                        Exception ex, HttpServletRequest request) {
+                log.debug("Nothing found for {} {}", request.getMethod(), request.getRequestURI());
 
                 return ResponseEntity
                                 .status(HttpStatus.NOT_FOUND)

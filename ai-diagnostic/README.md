@@ -294,7 +294,7 @@ ai-diagnostic/
 │       ├── threshold_client.py         # Threshold config client
 │       ├── thresholds.py               # Threshold evaluation
 │       └── validation.py               # Input validation
-├── tests/                              # Pytest suite (224 tests)
+├── tests/                              # Pytest suite (229 tests)
 │   ├── conftest.py
 │   ├── test_diagnostic_service_core.py # models/backends/learning/cloud client
 │   ├── test_transport_adapters.py      # TCP/Serial via fake sockets
@@ -302,6 +302,8 @@ ai-diagnostic/
 │   ├── test_maintenance_analytics.py   # trend/regression/failure probability
 │   ├── test_anomaly_detection.py       # Isolation Forest + detector
 │   ├── test_self_healing.py            # remediation workflow
+│   ├── test_repairs_over_http.py       # safe repairs run, risky ones wait for approval
+│   ├── test_parts_load.py              # every optional part loads at start
 │   ├── test_son_functions.py           # MLB scenarios + engine
 │   ├── test_drone_integration.py       # haversine + flight-path geometry
 │   ├── test_ssv_status.py              # SSV acceptance thresholds

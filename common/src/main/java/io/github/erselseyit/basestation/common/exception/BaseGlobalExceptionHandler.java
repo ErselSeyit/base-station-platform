@@ -8,12 +8,22 @@ import io.github.erselseyit.basestation.common.util.RequestUtils;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 
 /**
  * Base exception handler providing consistent error handling across all services.
@@ -23,7 +33,8 @@ import org.springframework.web.context.request.WebRequest;
  *
  * <p>Features:
  * - Unique error ID generation for tracking
- * - Proper HTTP status codes
+ * - Proper HTTP status codes: a mistake in the request gets a 4xx from Spring's
+ *   own {@link ResponseEntityExceptionHandler}, only a mistake of ours gets a 500
  * - No internal details exposed to clients
  * - Structured logging with error IDs
  * - Validation error handling
@@ -36,7 +47,7 @@ import org.springframework.web.context.request.WebRequest;
  * }
  * </pre>
  */
-public abstract class BaseGlobalExceptionHandler {
+public abstract class BaseGlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(BaseGlobalExceptionHandler.class);
 
@@ -60,25 +71,122 @@ public abstract class BaseGlobalExceptionHandler {
     }
 
     /**
-     * Handles validation failures (400 Bad Request).
+     * Handles every mistake in a request that Spring recognises: a wrong or missing
+     * value, unreadable JSON, an unknown path, the wrong method or content type.
+     * Spring chooses the status and the explanation, the answer has our format.
      */
-    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @Override
+    @Nullable
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception e,
+            @Nullable Object body,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        ResponseEntity<Object> answer = super.handleExceptionInternal(e, body, headers, status, request);
+        if (answer == null) {
+            return null; // the response is already on its way
+        }
+
+        String errorId = generateErrorId();
+        if (status.is5xxServerError()) {
+            log.error("Unexpected error [ErrorId: {}]", errorId, e);
+        } else {
+            log.warn("Request refused with {}: {} [ErrorId: {}]", status, e.getMessage(), errorId);
+        }
+
+        HttpStatus known = HttpStatus.resolve(status.value());
+        String explanation = answer.getBody() instanceof ProblemDetail problem ? problem.getDetail() : null;
+        return new ResponseEntity<>(
+                new ErrorResponse(
+                        known != null ? known.getReasonPhrase() : "Request failed",
+                        explanation,
+                        errorId,
+                        extractPath(request)),
+                answer.getHeaders(),
+                status);
+    }
+
+    /**
+     * Handles a role that is not enough for a method (403 Forbidden).
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(
+            AccessDeniedException e,
+            WebRequest request) {
+        String errorId = generateErrorId();
+        log.warn("Access denied: {} [ErrorId: {}]", e.getMessage(), errorId);
+
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .body(new ErrorResponse(
+                        "Access denied",
+                        "Your role does not allow this request",
+                        errorId,
+                        extractPath(request)));
+    }
+
+    /**
+     * Handles validation failures in a request body (400 Bad Request).
+     */
     public ResponseEntity<ErrorResponse> handleValidation(
             MethodArgumentNotValidException e,
             WebRequest request) {
-        String errorId = generateErrorId();
-
-        Map<String, String> errors = e.getBindingResult()
+        return validationFailed(e.getBindingResult()
                 .getFieldErrors()
                 .stream()
                 .collect(Collectors.toMap(
                         FieldError::getField,
-                        error -> error.getDefaultMessage() != null
-                                ? error.getDefaultMessage()
-                                : "Invalid value",
-                        (existing, replacement) -> existing + "; " + replacement
-                ));
+                        error -> orInvalidValue(error.getDefaultMessage()),
+                        BaseGlobalExceptionHandler::join)), request);
+    }
 
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException e,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        return withAnyBody(handleValidation(e, request));
+    }
+
+    /**
+     * Handles validation failures of single parameters (400 Bad Request).
+     */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException e,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        return withAnyBody(validationFailed(e.getParameterValidationResults()
+                .stream()
+                .collect(Collectors.toMap(
+                        result -> String.valueOf(result.getMethodParameter().getParameterName()),
+                        result -> result.getResolvableErrors().stream()
+                                .map(error -> orInvalidValue(error.getDefaultMessage()))
+                                .collect(Collectors.joining("; ")),
+                        BaseGlobalExceptionHandler::join)), request));
+    }
+
+    /**
+     * Handles validation failures of single parameters in classes that are
+     * marked with {@code @Validated} (400 Bad Request).
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponse> handleConstraintViolation(
+            ConstraintViolationException e,
+            WebRequest request) {
+        return validationFailed(e.getConstraintViolations()
+                .stream()
+                .collect(Collectors.toMap(
+                        violation -> lastPart(violation.getPropertyPath()),
+                        violation -> orInvalidValue(violation.getMessage()),
+                        BaseGlobalExceptionHandler::join)), request);
+    }
+
+    private ResponseEntity<ErrorResponse> validationFailed(Map<String, String> errors, WebRequest request) {
+        String errorId = generateErrorId();
         log.warn("Validation failed: {} [ErrorId: {}]", errors, errorId);
 
         return ResponseEntity
@@ -122,5 +230,26 @@ public abstract class BaseGlobalExceptionHandler {
      */
     protected String extractPath(WebRequest request) {
         return request.getDescription(false).replace("uri=", "");
+    }
+
+    private static String orInvalidValue(@Nullable String message) {
+        return message != null ? message : "Invalid value";
+    }
+
+    private static String join(String first, String second) {
+        return first + "; " + second;
+    }
+
+    /** The parameter alone, without the name of the Java method in front of it. */
+    private static String lastPart(Path path) {
+        String last = "";
+        for (Path.Node node : path) {
+            last = String.valueOf(node.getName());
+        }
+        return last;
+    }
+
+    private static ResponseEntity<Object> withAnyBody(ResponseEntity<ErrorResponse> answer) {
+        return new ResponseEntity<>(answer.getBody(), answer.getStatusCode());
     }
 }

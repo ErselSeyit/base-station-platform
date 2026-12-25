@@ -40,6 +40,9 @@ def _build_client(monkeypatch, *, secret=None, on_problem=None, learning_engine=
         monkeypatch.setenv("DIAGNOSTIC_REQUIRE_AUTH", "true")
         monkeypatch.setenv("DIAGNOSTIC_SECRET", secret)
 
+    # Repairs call another service; they have their own tests in test_repairs_over_http.py.
+    monkeypatch.setattr("service.http_adapter.submit_healing_action", lambda _problem, _solution: None)
+
     adapter = HTTPAdapter(on_problem=on_problem)
     adapter.learning_engine = learning_engine
     adapter.app = flask.Flask(__name__)

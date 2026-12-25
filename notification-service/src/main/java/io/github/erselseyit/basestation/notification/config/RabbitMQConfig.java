@@ -39,8 +39,8 @@ public class RabbitMQConfig {
     }
 
     @Bean
-    public org.springframework.amqp.core.FanoutExchange deadLetterExchange() {
-        return new org.springframework.amqp.core.FanoutExchange(DEAD_LETTER_EXCHANGE, true, false);
+    public TopicExchange deadLetterExchange() {
+        return new TopicExchange(DEAD_LETTER_EXCHANGE, true, false);
     }
 
     @Bean
@@ -48,10 +48,10 @@ public class RabbitMQConfig {
         return new Queue(DEAD_LETTER_QUEUE, true);
     }
 
+    /** Takes every key: a failed message keeps the one it was sent with. */
     @Bean
-    public Binding deadLetterBinding(Queue deadLetterQueue,
-            org.springframework.amqp.core.FanoutExchange deadLetterExchange) {
-        return BindingBuilder.bind(deadLetterQueue).to(deadLetterExchange);
+    public Binding deadLetterBinding(Queue deadLetterQueue, TopicExchange deadLetterExchange) {
+        return BindingBuilder.bind(deadLetterQueue).to(deadLetterExchange).with("#");
     }
 
     @Bean

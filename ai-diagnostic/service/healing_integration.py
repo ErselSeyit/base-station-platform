@@ -11,13 +11,13 @@ import logging
 from typing import Optional, Dict, Callable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from diagnostic_service import Problem, Solution
+    from service.models import Problem, Solution
 
 logger = logging.getLogger(__name__)
 
 # Import self-healing components
 try:
-    from self_healing import (
+    from service.self_healing import (
         get_self_healing_service,
         HealingAction,
         ActionType,

@@ -33,104 +33,98 @@ except ImportError:
 
 # BI Report generation (optional)
 try:
-    from bi_report_generator import BIReportGenerator
+    from service.bi_report_generator import BIReportGenerator
     BI_REPORT_AVAILABLE = True
 except ImportError:
     BI_REPORT_AVAILABLE = False
 
 # Computer Vision service (optional)
 try:
-    from vision_service import get_vision_service, VisionService
+    from service.vision_service import get_vision_service, VisionService
     VISION_AVAILABLE = True
 except ImportError:
     VISION_AVAILABLE = False
 
 # Alarm Correlation service (optional)
 try:
-    from alarm_correlation import get_alarm_correlation_service, Alarm
+    from service.alarm_correlation import get_alarm_correlation_service, Alarm
     ALARM_CORRELATION_AVAILABLE = True
 except ImportError:
     ALARM_CORRELATION_AVAILABLE = False
 
 # Predictive Maintenance service (optional)
 try:
-    from predictive_maintenance import get_predictive_maintenance_service, MetricDataPoint
+    from service.predictive_maintenance import get_predictive_maintenance_service, MetricDataPoint
     PREDICTIVE_MAINTENANCE_AVAILABLE = True
 except ImportError:
     PREDICTIVE_MAINTENANCE_AVAILABLE = False
 
 # Config Drift Detection service (optional)
 try:
-    from config_drift_detection import get_config_drift_service
+    from service.config_drift_detection import get_config_drift_service
     CONFIG_DRIFT_AVAILABLE = True
 except ImportError:
     CONFIG_DRIFT_AVAILABLE = False
 
 # Root Cause Analysis service (optional)
 try:
-    from root_cause_analysis import get_rca_service, parse_event_from_dict
+    from service.root_cause_analysis import get_rca_service, parse_event_from_dict
     RCA_AVAILABLE = True
 except ImportError:
     RCA_AVAILABLE = False
 
 # Self-Healing service (optional)
 try:
-    from self_healing import get_self_healing_service, HealingAction, ActionType, RiskLevel
+    from service.self_healing import get_self_healing_service, HealingAction, ActionType, RiskLevel
     SELF_HEALING_AVAILABLE = True
 except ImportError:
     SELF_HEALING_AVAILABLE = False
 
 # Healing integration (bridges AI solutions to self-healing)
 try:
-    from healing_integration import submit_healing_action
+    from service.healing_integration import submit_healing_action
     HEALING_INTEGRATION_AVAILABLE = True
 except ImportError:
     HEALING_INTEGRATION_AVAILABLE = False
 
 # Internal authentication
 try:
-    from internal_auth import verify_internal_auth
+    from service.internal_auth import verify_internal_auth
     INTERNAL_AUTH_AVAILABLE = True
 except ImportError:
     INTERNAL_AUTH_AVAILABLE = False
 
 # Digital Twin service (optional)
 try:
-    from digital_twin import get_digital_twin_service, SimulationMode
+    from service.digital_twin import get_digital_twin_service, SimulationMode
     DIGITAL_TWIN_AVAILABLE = True
 except ImportError:
     DIGITAL_TWIN_AVAILABLE = False
 
 # Generative AI service (optional)
 try:
-    from generative_ai import get_generative_ai_service, ScenarioType, GenerationMethod
+    from service.generative_ai import get_generative_ai_service, ScenarioType, GenerationMethod
     GENERATIVE_AI_AVAILABLE = True
 except ImportError:
     GENERATIVE_AI_AVAILABLE = False
 
 # Computer Vision service (advanced) (optional)
 try:
-    from computer_vision import get_computer_vision_service, InspectionType
+    from service.computer_vision import get_computer_vision_service, InspectionType
     COMPUTER_VISION_AVAILABLE = True
 except ImportError:
     COMPUTER_VISION_AVAILABLE = False
 
 # Drone Integration service (optional)
 try:
-    from drone_integration import get_drone_service, MissionType, GeoPoint
+    from service.drone_integration import get_drone_service, MissionType, GeoPoint
     DRONE_INTEGRATION_AVAILABLE = True
 except ImportError:
     DRONE_INTEGRATION_AVAILABLE = False
 
 # SON Scheduler (optional)
 try:
-    import sys
-    import os
-    # Add service directory to path if not already there
-    service_dir = os.path.dirname(os.path.abspath(__file__))
-    if service_dir not in sys.path:
-        sys.path.insert(0, service_dir)
-    from son_scheduler import get_son_scheduler
+    from service.son_scheduler import get_son_scheduler
     SON_SCHEDULER_AVAILABLE = True
 except ImportError:
     # Logger not yet initialized - will log at startup if needed

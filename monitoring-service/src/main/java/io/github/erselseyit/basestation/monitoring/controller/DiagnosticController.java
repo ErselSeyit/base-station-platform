@@ -12,10 +12,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -154,12 +153,12 @@ public class DiagnosticController {
     public ResponseEntity<DiagnosticSession> submitFeedback(
             @PathVariable String sessionId,
             @Valid @RequestBody FeedbackRequest request,
-            @AuthenticationPrincipal @Nullable UserDetails user) {
+            @Nullable Principal user) {
 
         // Use Optional pattern instead of ternary null check
         String username = Objects.requireNonNull(
                 Optional.ofNullable(user)
-                        .map(UserDetails::getUsername)
+                        .map(Principal::getName)
                         .orElse(Roles.ANONYMOUS_USER));
 
         return Objects.requireNonNull(

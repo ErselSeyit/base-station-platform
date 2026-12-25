@@ -150,7 +150,7 @@ public class InternalAuthFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    private String computeHmac(String data, String secret) {
+    static String computeHmac(String data, String secret) {
         try {
             Mac hmac = Mac.getInstance(SecurityConstants.HMAC_ALGORITHM);
             SecretKeySpec secretKey = new SecretKeySpec(

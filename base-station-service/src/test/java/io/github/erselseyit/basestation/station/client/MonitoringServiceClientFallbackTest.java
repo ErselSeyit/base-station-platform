@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 
+import io.github.erselseyit.basestation.common.security.ServiceCallSigner;
 import io.github.erselseyit.basestation.station.test.TestApplication;
 
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,7 +39,8 @@ class MonitoringServiceClientFallbackTest {
     @BeforeEach
     void setUp() {
         restClientBuilder = RestClient.builder();
-        client = new MonitoringServiceClient(restClientBuilder, "http://localhost:8082");
+        client = new MonitoringServiceClient(restClientBuilder, "http://localhost:8082",
+                new ServiceCallSigner("base-station-service", "secret"));
     }
 
     @Test

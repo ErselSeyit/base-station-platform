@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,6 +16,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -81,6 +84,26 @@ class BaseStationControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1L))
                 .andExpect(jsonPath("$.stationName").value("BS-001"));
+    }
+
+    @Test
+    void updateStationStatus_returnsTheChangedStation() throws Exception {
+        when(service.updateStationStatus(1L, StationStatus.OFFLINE)).thenReturn(createTestDTOWithId(1L));
+
+        mockMvc.perform(patch("/api/v1/stations/1/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\": \"OFFLINE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1L));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "{}", "{\"status\": null}", "{\"status\": \"SLEEPY\"}" })
+    void updateStationStatus_returns400WithoutAKnownStatus(String body) throws Exception {
+        mockMvc.perform(patch("/api/v1/stations/1/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

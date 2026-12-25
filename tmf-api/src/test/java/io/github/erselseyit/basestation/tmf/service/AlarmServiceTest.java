@@ -266,4 +266,37 @@ class AlarmServiceTest {
 
         assertEquals(1, result.size());
     }
+
+    // ========== patch with values from outside ==========
+
+    @Test
+    void patch_WithAnUnknownSeverity_NamesTheKnownOnes() {
+        when(alarmRepository.findById("alarm-1")).thenReturn(Optional.of(testAlarm));
+        Map<String, Object> updates = Map.of("perceivedSeverity", "terrible");
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> alarmService.patch("alarm-1", updates));
+
+        assertTrue(e.getMessage().startsWith("perceivedSeverity must be one of [critical, major, "), e.getMessage());
+        verify(alarmRepository, never()).save(any());
+    }
+
+    @Test
+    void patch_TakesANumberAsText() {
+        when(alarmRepository.findById("alarm-1")).thenReturn(Optional.of(testAlarm));
+        when(alarmRepository.save(any(Alarm.class))).thenAnswer(call -> call.getArgument(0));
+
+        Optional<Alarm> patched = alarmService.patch("alarm-1", Map.of("specificProblem", 42));
+
+        assertEquals("42", patched.orElseThrow().getSpecificProblem());
+    }
+
+    @Test
+    void patch_StillWorksWhenASubscriberSentAWrongAddress() {
+        alarmService.registerListener(new HashMap<>(Map.of("callback", 5)));
+        when(alarmRepository.findById("alarm-1")).thenReturn(Optional.of(testAlarm));
+        when(alarmRepository.save(any(Alarm.class))).thenAnswer(call -> call.getArgument(0));
+
+        assertTrue(alarmService.patch("alarm-1", Map.of("probableCause", "fan")).isPresent());
+    }
 }

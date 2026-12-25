@@ -2,6 +2,8 @@ package io.github.erselseyit.basestation.tmf.controller;
 
 import static io.github.erselseyit.basestation.common.constants.HttpHeaders.HEADER_RESULT_COUNT;
 import static io.github.erselseyit.basestation.common.constants.HttpHeaders.HEADER_TOTAL_COUNT;
+import static io.github.erselseyit.basestation.tmf.util.RequestValues.text;
+import static io.github.erselseyit.basestation.tmf.util.RequestValues.texts;
 
 import io.github.erselseyit.basestation.tmf.model.Alarm;
 import io.github.erselseyit.basestation.tmf.service.AlarmService;
@@ -127,8 +129,8 @@ public class AlarmManagementController {
             @PathVariable String id,
             @RequestBody(required = false) Map<String, Object> body) {
 
-        String ackUserId = body != null ? (String) body.get("ackUserId") : null;
-        String ackSystemId = body != null ? (String) body.get("ackSystemId") : null;
+        String ackUserId = body != null ? text("ackUserId", body.get("ackUserId")) : null;
+        String ackSystemId = body != null ? text("ackSystemId", body.get("ackSystemId")) : null;
 
         Optional<Alarm> acknowledged = alarmService.acknowledge(id, ackUserId, ackSystemId);
         return acknowledged.map(ResponseEntity::ok)
@@ -155,8 +157,8 @@ public class AlarmManagementController {
             @PathVariable String id,
             @RequestBody(required = false) Map<String, Object> body) {
 
-        String clearUserId = body != null ? (String) body.get("clearUserId") : null;
-        String clearSystemId = body != null ? (String) body.get("clearSystemId") : null;
+        String clearUserId = body != null ? text("clearUserId", body.get("clearUserId")) : null;
+        String clearSystemId = body != null ? text("clearSystemId", body.get("clearSystemId")) : null;
 
         Optional<Alarm> cleared = alarmService.clear(id, clearUserId, clearSystemId);
         return cleared.map(ResponseEntity::ok)
@@ -187,10 +189,9 @@ public class AlarmManagementController {
     public ResponseEntity<Map<String, Object>> groupAcknowledge(
             @RequestBody Map<String, Object> request) {
 
-        @SuppressWarnings("unchecked")
-        List<String> alarmIds = (List<String>) request.get("alarmIds");
-        String ackUserId = (String) request.get("ackUserId");
-        String ackSystemId = (String) request.get("ackSystemId");
+        List<String> alarmIds = texts("alarmIds", request.get("alarmIds"));
+        String ackUserId = text("ackUserId", request.get("ackUserId"));
+        String ackSystemId = text("ackSystemId", request.get("ackSystemId"));
 
         Map<String, Object> result = alarmService.groupAcknowledge(alarmIds, ackUserId, ackSystemId);
         return ResponseEntity.ok(result);
@@ -204,10 +205,9 @@ public class AlarmManagementController {
     public ResponseEntity<Map<String, Object>> groupClear(
             @RequestBody Map<String, Object> request) {
 
-        @SuppressWarnings("unchecked")
-        List<String> alarmIds = (List<String>) request.get("alarmIds");
-        String clearUserId = (String) request.get("clearUserId");
-        String clearSystemId = (String) request.get("clearSystemId");
+        List<String> alarmIds = texts("alarmIds", request.get("alarmIds"));
+        String clearUserId = text("clearUserId", request.get("clearUserId"));
+        String clearSystemId = text("clearSystemId", request.get("clearSystemId"));
 
         Map<String, Object> result = alarmService.groupClear(alarmIds, clearUserId, clearSystemId);
         return ResponseEntity.ok(result);

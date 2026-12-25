@@ -71,6 +71,26 @@ class AuthControllerTest {
     private static final String VALIDATE_URL = "/api/v1/auth/validate";
 
     @Nested
+    @DisplayName("Wrong requests")
+    class WrongRequestTests {
+
+        @Test
+        @DisplayName("Should return 415 for a body that is not JSON")
+        void login_TextBody_Returns415() throws Exception {
+            mockMvc.perform(post(LOGIN_URL).contentType(MediaType.TEXT_PLAIN).content("hello"))
+                    .andExpect(status().isUnsupportedMediaType())
+                    .andExpect(jsonPath("$.code").value("VAL_003"));
+        }
+
+        @Test
+        @DisplayName("Should return 404 for an unknown path")
+        void unknownPath_Returns404() throws Exception {
+            mockMvc.perform(get("/api/v1/auth/nothing"))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Nested
     @DisplayName("POST /api/v1/auth/login")
     class LoginTests {
 

@@ -5,7 +5,7 @@ Fetches threshold configurations from the Java monitoring service REST API.
 Provides local caching to minimize network calls.
 
 Usage:
-    from utils.threshold_client import ThresholdConfigClient
+    from service.utils.threshold_client import ThresholdConfigClient
 
     client = ThresholdConfigClient()
     health_thresholds = client.get_health_thresholds()

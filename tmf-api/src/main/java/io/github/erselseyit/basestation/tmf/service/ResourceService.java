@@ -1,6 +1,8 @@
 package io.github.erselseyit.basestation.tmf.service;
 
 import static io.github.erselseyit.basestation.tmf.constants.TMFConstants.STATE_DISABLED;
+import static io.github.erselseyit.basestation.tmf.util.RequestValues.text;
+import static io.github.erselseyit.basestation.tmf.util.RequestValues.time;
 
 import io.github.erselseyit.basestation.tmf.model.Resource;
 import io.github.erselseyit.basestation.tmf.repository.ResourceRepository;
@@ -213,15 +215,15 @@ public class ResourceService {
     private void applyPatch(Resource resource, Map<String, Object> updates) {
         updates.forEach((key, value) -> {
             switch (key) {
-                case "name" -> resource.setName((String) value);
-                case "description" -> resource.setDescription((String) value);
-                case "category" -> resource.setCategory((String) value);
-                case "lifecycleState" -> resource.setLifecycleState((String) value);
-                case "operationalState" -> resource.setOperationalState((String) value);
-                case "administrativeState" -> resource.setAdministrativeState((String) value);
-                case "usageState" -> resource.setUsageState((String) value);
-                case "startOperatingDate" -> resource.setStartOperatingDate(Instant.parse((String) value));
-                case "endOperatingDate" -> resource.setEndOperatingDate(Instant.parse((String) value));
+                case "name" -> resource.setName(text(key, value));
+                case "description" -> resource.setDescription(text(key, value));
+                case "category" -> resource.setCategory(text(key, value));
+                case "lifecycleState" -> resource.setLifecycleState(text(key, value));
+                case "operationalState" -> resource.setOperationalState(text(key, value));
+                case "administrativeState" -> resource.setAdministrativeState(text(key, value));
+                case "usageState" -> resource.setUsageState(text(key, value));
+                case "startOperatingDate" -> resource.setStartOperatingDate(time(key, value));
+                case "endOperatingDate" -> resource.setEndOperatingDate(time(key, value));
                 default -> {
                     // Handle nested objects if needed
                 }
@@ -236,7 +238,7 @@ public class ResourceService {
     private void notifyListeners(String eventType, Resource resource) {
         // Log the event (in production, send to webhook endpoints)
         listeners.values().forEach(listener -> {
-            String callback = (String) listener.get("callback");
+            Object callback = listener.get("callback");
             if (callback != null) {
                 // Callback notification would be sent via HTTP POST
                 log.debug("[TMF639] Event {} for resource {} -> {}", eventType, resource.getId(), callback);

@@ -5,10 +5,15 @@ import java.io.IOException;
 import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 
 import io.github.erselseyit.basestation.common.exception.BaseGlobalExceptionHandler;
+import io.github.erselseyit.basestation.common.exception.ErrorResponse;
 
 /**
  * Global exception handler for monitoring service.
@@ -30,6 +35,23 @@ public class GlobalExceptionHandler extends BaseGlobalExceptionHandler {
     public void handleClientAbort(ClientAbortException ex) {
         log.debug("Client disconnected before response completed: {}", ex.getMessage());
         // No response needed - client is gone
+    }
+
+    /**
+     * Handles a change that is based on an old version (409 Conflict).
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOldVersion(OptimisticLockingFailureException ex, WebRequest request) {
+        String errorId = generateErrorId();
+        log.warn("Change is based on an old version: {} [ErrorId: {}]", ex.getMessage(), errorId);
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse(
+                        "Conflict",
+                        "Someone else changed this in the meantime. Load it again and repeat your change.",
+                        errorId,
+                        extractPath(request)));
     }
 
     /**
