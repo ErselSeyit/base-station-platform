@@ -16,6 +16,12 @@ package io.github.erselseyit.basestation.common.constants;
  */
 public final class MessagingConstants {
 
+    /**
+     * Package of the event classes sent between services. The message
+     * converters rebuild classes from this package only.
+     */
+    public static final String EVENT_PACKAGE = "io.github.erselseyit.basestation.common.dto";
+
     // ========================================
     // ALERTS MESSAGING
     // ========================================

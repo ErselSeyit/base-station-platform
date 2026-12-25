@@ -10,106 +10,113 @@ spring:
       port: ${SPRING_DATA_REDIS_PORT:6379}
   cloud:
     gateway:
-      routes:
-        - id: base-station-service
-          uri: ${ROUTE_BASESTATION_URL:http://base-station-service:8081}
-          predicates:
-            - Path=/api/v1/stations/**
-          filters:
-            - StripPrefix=0
-            - name: RequestRateLimiter
-              args:
-                redis-rate-limiter.replenishRate: 50
-                redis-rate-limiter.burstCapacity: 100
-                redis-rate-limiter.requestedTokens: 1
-        - id: monitoring-service
-          uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
-          predicates:
-            - Path=/api/v1/metrics/**
-          filters:
-            - StripPrefix=0
-            - name: RequestRateLimiter
-              args:
-                redis-rate-limiter.replenishRate: 100
-                redis-rate-limiter.burstCapacity: 200
-                redis-rate-limiter.requestedTokens: 1
-        - id: alerts-service
-          uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
-          predicates:
-            - Path=/api/v1/alerts/**
-          filters:
-            - StripPrefix=0
-            - name: RequestRateLimiter
-              args:
-                redis-rate-limiter.replenishRate: 50
-                redis-rate-limiter.burstCapacity: 100
-                redis-rate-limiter.requestedTokens: 1
-        - id: son-service
-          uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
-          predicates:
-            - Path=/api/v1/son,/api/v1/son/**
-          filters:
-            - StripPrefix=0
-            - name: RequestRateLimiter
-              args:
-                redis-rate-limiter.replenishRate: 50
-                redis-rate-limiter.burstCapacity: 100
-                redis-rate-limiter.requestedTokens: 1
-        - id: diagnostics-service
-          uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
-          predicates:
-            - Path=/api/v1/diagnostics,/api/v1/diagnostics/**
-          filters:
-            - StripPrefix=0
-            - name: RequestRateLimiter
-              args:
-                redis-rate-limiter.replenishRate: 30
-                redis-rate-limiter.burstCapacity: 60
-                redis-rate-limiter.requestedTokens: 1
-        - id: thresholds-service
-          uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
-          predicates:
-            - Path=/api/v1/thresholds,/api/v1/thresholds/**
-          filters:
-            - StripPrefix=0
-            - name: RequestRateLimiter
-              args:
-                redis-rate-limiter.replenishRate: 30
-                redis-rate-limiter.burstCapacity: 60
-                redis-rate-limiter.requestedTokens: 1
-        - id: notification-service
-          uri: ${ROUTE_NOTIFICATION_URL:http://notification-service:8083}
-          predicates:
-            - Path=/api/v1/notifications/**
-          filters:
-            - StripPrefix=0
-            - name: RequestRateLimiter
-              args:
-                redis-rate-limiter.replenishRate: 30
-                redis-rate-limiter.burstCapacity: 60
-                redis-rate-limiter.requestedTokens: 1
-        - id: auth-service
-          uri: ${ROUTE_AUTH_URL:http://auth-service:8084}
-          predicates:
-            - Path=/api/v1/auth/**
-          filters:
-            - StripPrefix=0
-            - name: RequestRateLimiter
-              args:
-                redis-rate-limiter.replenishRate: 10
-                redis-rate-limiter.burstCapacity: 20
-                redis-rate-limiter.requestedTokens: 1
-        - id: reports-service
-          uri: ${ROUTE_AI_DIAGNOSTIC_URL:http://ai-diagnostic:9091}
-          predicates:
-            - Path=/api/reports/**
-          filters:
-            - RewritePath=/api/reports/(?<segment>.*), /reports/${segment}
-            - name: RequestRateLimiter
-              args:
-                redis-rate-limiter.replenishRate: 5
-                redis-rate-limiter.burstCapacity: 10
-                redis-rate-limiter.requestedTokens: 1
+      server:
+        webflux:
+          # nginx and the ingress put the caller's address in X-Forwarded-For.
+          # It is believed only when the request comes from a private network.
+          trusted-proxies: "${GATEWAY_TRUSTED_PROXIES:127[.].*|10[.].*|192[.]168[.].*|172[.](1[6-9]|2[0-9]|3[01])[.].*|0:0:0:0:0:0:0:1}"
+          httpserver:
+            customizer-enabled: true
+          routes:
+            - id: base-station-service
+              uri: ${ROUTE_BASESTATION_URL:http://base-station-service:8081}
+              predicates:
+                - Path=/api/v1/stations/**
+              filters:
+                - StripPrefix=0
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 50
+                    redis-rate-limiter.burstCapacity: 100
+                    redis-rate-limiter.requestedTokens: 1
+            - id: monitoring-service
+              uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
+              predicates:
+                - Path=/api/v1/metrics/**
+              filters:
+                - StripPrefix=0
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+                    redis-rate-limiter.requestedTokens: 1
+            - id: alerts-service
+              uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
+              predicates:
+                - Path=/api/v1/alerts/**
+              filters:
+                - StripPrefix=0
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 50
+                    redis-rate-limiter.burstCapacity: 100
+                    redis-rate-limiter.requestedTokens: 1
+            - id: son-service
+              uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
+              predicates:
+                - Path=/api/v1/son,/api/v1/son/**
+              filters:
+                - StripPrefix=0
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 50
+                    redis-rate-limiter.burstCapacity: 100
+                    redis-rate-limiter.requestedTokens: 1
+            - id: diagnostics-service
+              uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
+              predicates:
+                - Path=/api/v1/diagnostics,/api/v1/diagnostics/**
+              filters:
+                - StripPrefix=0
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 30
+                    redis-rate-limiter.burstCapacity: 60
+                    redis-rate-limiter.requestedTokens: 1
+            - id: thresholds-service
+              uri: ${ROUTE_MONITORING_URL:http://monitoring-service:8082}
+              predicates:
+                - Path=/api/v1/thresholds,/api/v1/thresholds/**
+              filters:
+                - StripPrefix=0
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 30
+                    redis-rate-limiter.burstCapacity: 60
+                    redis-rate-limiter.requestedTokens: 1
+            - id: notification-service
+              uri: ${ROUTE_NOTIFICATION_URL:http://notification-service:8083}
+              predicates:
+                - Path=/api/v1/notifications/**
+              filters:
+                - StripPrefix=0
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 30
+                    redis-rate-limiter.burstCapacity: 60
+                    redis-rate-limiter.requestedTokens: 1
+            - id: auth-service
+              uri: ${ROUTE_AUTH_URL:http://auth-service:8084}
+              predicates:
+                - Path=/api/v1/auth/**
+              filters:
+                - StripPrefix=0
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 20
+                    redis-rate-limiter.requestedTokens: 1
+            - id: reports-service
+              uri: ${ROUTE_AI_DIAGNOSTIC_URL:http://ai-diagnostic:9091}
+              predicates:
+                - Path=/api/reports/**
+              filters:
+                - RewritePath=/api/reports/(?<segment>.*), /reports/${segment}
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 5
+                    redis-rate-limiter.burstCapacity: 10
+                    redis-rate-limiter.requestedTokens: 1
 
 server:
   port: 8080
@@ -117,24 +124,23 @@ server:
   max-http-request-header-size: 16KB
   netty:
     max-initial-line-length: 8192
-    max-chunk-size: 65536
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info,metrics,gateway,prometheus
-  metrics:
-    export:
-      prometheus:
+  prometheus:
+    metrics:
+      export:
         enabled: true
   tracing:
     sampling:
       # Default to 10% sampling in production (configurable via env var)
       probability: ${TRACING_SAMPLE_PROBABILITY:0.1}
-  zipkin:
-    tracing:
-      endpoint: ${MANAGEMENT_TRACING_ENDPOINT:http://zipkin:9411/api/v2/spans}
+    export:
+      zipkin:
+        endpoint: ${MANAGEMENT_TRACING_ENDPOINT:http://zipkin:9411/api/v2/spans}
 
 logging:
   level:

@@ -149,6 +149,17 @@ class InternalAuthFilterTest {
     }
 
     @Test
+    void authLogoutEndpointBypassesAuth() throws ServletException, IOException {
+        // The gateway forwards a logout without a signature, because it has just revoked the token.
+        request.setRequestURI("/api/v1/auth/logout");
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(chain.getRequest()).isNotNull();
+    }
+
+    @Test
     void authDisabledBypassesVerification() throws ServletException, IOException {
         ReflectionTestUtils.setField(filter, "authEnabled", false);
 

@@ -18,8 +18,7 @@ Contract.make {
             latitude: 40.7128,
             longitude: -74.0060,
             stationType: "MACRO_CELL",
-            status: "ACTIVE",
-            powerConsumption: 1500.0
+            status: "ACTIVE"
         ])
     }
     
@@ -36,7 +35,6 @@ Contract.make {
             longitude: -74.0060,
             stationType: "MACRO_CELL",
             status: "ACTIVE",
-            powerConsumption: 1500.0,
             createdAt: $(anyNonBlankString()),
             updatedAt: $(anyNonBlankString())
         ])

@@ -1,7 +1,7 @@
 package io.github.erselseyit.basestation.monitoring.client;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.github.erselseyit.basestation.common.constants.SecurityConstants;
 import io.github.erselseyit.basestation.common.dto.AlertEvent;
 import io.github.erselseyit.basestation.common.dto.DiagnosticRequest;
@@ -212,7 +212,7 @@ public class DiagnosticClient {
 
             return DiagnosticResponse.fallback(request.getId(), "Empty response from service");
 
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Failed to serialize request: {}", e.getMessage());
             return DiagnosticResponse.fallback(request.getId(), "Serialization error: " + e.getMessage());
         } catch (RestClientException e) {

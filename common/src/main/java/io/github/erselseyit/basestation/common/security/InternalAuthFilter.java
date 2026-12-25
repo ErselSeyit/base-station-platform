@@ -64,6 +64,7 @@ public class InternalAuthFilter extends OncePerRequestFilter {
         if (path.startsWith("/actuator") ||
             path.startsWith("/api/v1/auth/login") ||
             path.startsWith("/api/v1/auth/register") ||
+            path.startsWith("/api/v1/auth/logout") ||
             path.startsWith("/api/v1/auth/validate")) {
             chain.doFilter(request, response);
             return;

@@ -5,8 +5,8 @@ import static io.github.erselseyit.basestation.common.constants.JsonResponseKeys
 import static io.github.erselseyit.basestation.common.constants.ServiceNames.AI_DIAGNOSTIC_SERVICE;
 
 import io.github.erselseyit.basestation.monitoring.client.DiagnosticClient;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthIndicator;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
 
 /**

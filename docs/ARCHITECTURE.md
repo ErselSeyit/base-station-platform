@@ -83,8 +83,8 @@ Services reference each other by service name (e.g., `http://auth-service:8084`)
 | Technology | Version | Purpose |
 |------------|---------|---------|
 | **Java 21** | LTS | Virtual threads for high-concurrency WebSocket handling |
-| **Spring Boot 3.4** | Latest | Auto-configuration, native observability with Actuator |
-| **Spring Cloud Gateway** | 2024.0.x | Non-blocking reverse proxy, rate limiting, JWT validation |
+| **Spring Boot 4.2** | Latest | Auto-configuration, native observability with Actuator |
+| **Spring Cloud Gateway** | 2026.0.x | Non-blocking reverse proxy, rate limiting, JWT validation |
 | **Spring Data JPA/MongoDB** | - | Repository abstraction for polyglot persistence |
 | **Resilience4j** | 2.x | Circuit breakers, retry logic |
 

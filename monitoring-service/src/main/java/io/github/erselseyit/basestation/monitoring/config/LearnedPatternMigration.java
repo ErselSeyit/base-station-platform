@@ -107,7 +107,7 @@ public class LearnedPatternMigration {
         // because it runs during MongoTemplate init — before we can clean up duplicates)
         try {
             mongoTemplate.indexOps(LearnedPattern.class)
-                    .ensureIndex(new Index().on("problemCode", Sort.Direction.ASC).unique());
+                    .createIndex(new Index().on("problemCode", Sort.Direction.ASC).unique());
             log.info("Ensured unique index on LearnedPattern.problemCode");
         } catch (Exception e) {
             log.error("Failed to create unique index on problemCode: {}", e.getMessage(), e);

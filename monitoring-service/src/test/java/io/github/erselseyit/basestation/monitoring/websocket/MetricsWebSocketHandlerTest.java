@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
@@ -25,7 +26,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.github.erselseyit.basestation.monitoring.support.MongoTestContainerConfig;
 import io.github.erselseyit.basestation.monitoring.dto.MetricDataDTO;
 import io.github.erselseyit.basestation.monitoring.model.MetricType;
@@ -94,6 +95,20 @@ class MetricsWebSocketHandlerTest {
             }
         }
         openSessions.clear();
+        awaitActiveConnections(0);
+    }
+
+    /**
+     * Waits until the server counts this many clients. A client's handshake finishes a moment before
+     * the server registers the session, so a broadcast sent right after connecting can reach nobody.
+     */
+    private void awaitActiveConnections(int expected) {
+        await()
+            .atMost(5, TimeUnit.SECONDS)
+            .pollInterval(Duration.ofMillis(20))
+            .untilAsserted(() ->
+                assertThat(metricsHandler.getActiveConnections()).isEqualTo(expected)
+            );
     }
 
     @Test
@@ -109,7 +124,7 @@ class MetricsWebSocketHandlerTest {
 
         // Then
         assertThat(session.isOpen()).isTrue();
-        assertThat(metricsHandler.getActiveConnections()).isEqualTo(1);
+        awaitActiveConnections(1);
     }
 
     @Test
@@ -134,7 +149,7 @@ class MetricsWebSocketHandlerTest {
         }
 
         // Then
-        assertThat(metricsHandler.getActiveConnections()).isEqualTo(numberOfClients);
+        awaitActiveConnections(numberOfClients);
         assertThat(openSessions)
                 .hasSize(numberOfClients)
                 .allMatch(WebSocketSession::isOpen);
@@ -155,6 +170,7 @@ class MetricsWebSocketHandlerTest {
             WebSocketSession session = client.execute(handler, wsUrl).get(5, TimeUnit.SECONDS);
             openSessions.add(session);
         }
+        awaitActiveConnections(numberOfClients);
 
         // Create test metric
         MetricDataDTO metric = new MetricDataDTO();
@@ -193,19 +209,13 @@ class MetricsWebSocketHandlerTest {
         TestWebSocketHandler handler = new TestWebSocketHandler();
         WebSocketSession session = client.execute(handler, wsUrl).get(5, TimeUnit.SECONDS);
         openSessions.add(session);
-
-        assertThat(metricsHandler.getActiveConnections()).isEqualTo(1);
+        awaitActiveConnections(1);
 
         // When - disconnect
         session.close();
 
         // Then - connection count should decrease
-        await()
-            .atMost(5, TimeUnit.SECONDS)
-            .pollInterval(Duration.ofMillis(100))
-            .untilAsserted(() ->
-                assertThat(metricsHandler.getActiveConnections()).isZero()
-            );
+        awaitActiveConnections(0);
     }
 
     @Test
@@ -234,6 +244,7 @@ class MetricsWebSocketHandlerTest {
         TestWebSocketHandler handler = new TestWebSocketHandler();
         WebSocketSession session = client.execute(handler, wsUrl).get(5, TimeUnit.SECONDS);
         openSessions.add(session);
+        awaitActiveConnections(1);
 
         // When - broadcast multiple metrics
         for (int i = 1; i <= 5; i++) {
@@ -270,6 +281,7 @@ class MetricsWebSocketHandlerTest {
         TestWebSocketHandler handler = new TestWebSocketHandler();
         WebSocketSession session = client.execute(handler, wsUrl).get(5, TimeUnit.SECONDS);
         openSessions.add(session);
+        awaitActiveConnections(1);
 
         MetricType[] metricTypes = {
             MetricType.CPU_USAGE,
@@ -309,7 +321,7 @@ class MetricsWebSocketHandlerTest {
      * Test WebSocket handler that captures received messages.
      */
     private static class TestWebSocketHandler extends TextWebSocketHandler {
-        private final List<String> receivedMessages = new ArrayList<>();
+        private final List<String> receivedMessages = new CopyOnWriteArrayList<>();
 
         @Override
         protected void handleTextMessage(@NonNull WebSocketSession session, @NonNull TextMessage message) {

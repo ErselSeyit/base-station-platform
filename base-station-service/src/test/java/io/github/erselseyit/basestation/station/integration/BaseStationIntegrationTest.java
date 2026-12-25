@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
@@ -27,12 +27,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.DockerClientFactory;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.github.erselseyit.basestation.station.dto.BaseStationDTO;
 import io.github.erselseyit.basestation.station.model.StationStatus;
 import io.github.erselseyit.basestation.station.model.StationType;
@@ -77,7 +77,7 @@ class BaseStationIntegrationTest {
     @Container
     @ServiceConnection
     @SuppressWarnings("resource") // Testcontainers manages lifecycle via @Container annotation
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18-alpine")
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine")
             .withDatabaseName("testdb")
             .withUsername("test")
             .withPassword("test");
@@ -339,6 +339,21 @@ class BaseStationIntegrationTest {
                     .andExpect(jsonPath("$.length()").value(2))
                     .andExpect(jsonPath("$[0].stationName").value("BS-TIMES-SQ")) // Closest first
                     .andExpect(jsonPath("$[1].stationName").value("BS-CENTRAL-PARK"));
+        }
+
+        @Test
+        @DisplayName("Should find a station when searching from its exact position")
+        void findStationsNearby_FromTheStationItself_FindsIt() throws Exception {
+            // At this position the cosine formula gives 1.0000000000000002.
+            createAndSaveStation("BS-OWN-POSITION", -52.4601, 2.6769);
+
+            mockMvc.perform(get("/api/v1/stations/search/nearby")
+                    .param("lat", "-52.4601")
+                    .param("lon", "2.6769")
+                    .param("radiusKm", "5"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].stationName").value("BS-OWN-POSITION"));
         }
 
         @Test

@@ -107,6 +107,7 @@ Generate secrets:
 | `SPRING_JPA_HIBERNATE_DDL_AUTO` | validate | JPA schema mode (use 'update' for initial setup) |
 | `CORS_ALLOWED_ORIGINS` | http://localhost:3000 | API Gateway CORS |
 | `WEBSOCKET_ALLOWED_ORIGINS` | * | WebSocket CORS |
+| `GATEWAY_TRUSTED_PROXIES` | private networks | Pattern of the proxy addresses that the gateway believes when they pass on the caller's address |
 | `TRACING_SAMPLE_PROBABILITY` | 0.1 | Tracing sample rate (0-1) |
 | `DIAGNOSTIC_REQUIRE_AUTH` | false | Enforce HMAC on AI diagnostic |
 

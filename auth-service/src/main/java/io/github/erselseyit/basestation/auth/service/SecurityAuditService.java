@@ -1,7 +1,7 @@
 package io.github.erselseyit.basestation.auth.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.github.erselseyit.basestation.auth.model.AuditLog;
 import io.github.erselseyit.basestation.auth.repository.AuditLogRepository;
 import static io.github.erselseyit.basestation.common.constants.JsonResponseKeys.KEY_REASON;
@@ -158,7 +158,7 @@ public class SecurityAuditService {
         }
         try {
             return objectMapper.writeValueAsString(details);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("Failed to serialize audit details; falling back to toString()", e);
             return details.toString();
         }

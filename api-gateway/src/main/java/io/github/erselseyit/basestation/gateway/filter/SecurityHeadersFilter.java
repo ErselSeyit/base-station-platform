@@ -83,13 +83,13 @@ public class SecurityHeadersFilter implements GlobalFilter, Ordered {
     }
 
     private void addHeaderIfAbsent(HttpHeaders headers, String name, String value) {
-        if (!headers.containsKey(name)) {
+        if (!headers.containsHeader(name)) {
             headers.add(name, value);
         }
     }
 
     private void addCacheControlHeaders(HttpHeaders headers) {
-        if (!headers.containsKey("Cache-Control")) {
+        if (!headers.containsHeader("Cache-Control")) {
             headers.add("Cache-Control", "no-store, no-cache, must-revalidate, private");
             headers.add("Pragma", "no-cache");
             headers.add("Expires", "0");
