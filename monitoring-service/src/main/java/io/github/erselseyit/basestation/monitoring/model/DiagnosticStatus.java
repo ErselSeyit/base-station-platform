@@ -15,7 +15,7 @@ public enum DiagnosticStatus {
     DIAGNOSED,
 
     /**
-     * Solution has been applied/executed.
+     * Repair was sent to the tower, its result is not known yet.
      */
     APPLIED,
 

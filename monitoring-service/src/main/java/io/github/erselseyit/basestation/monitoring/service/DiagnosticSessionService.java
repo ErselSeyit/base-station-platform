@@ -19,8 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
-import static io.github.erselseyit.basestation.common.constants.ServiceNames.SYSTEM_ACTOR;
-
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -184,6 +182,7 @@ public class DiagnosticSessionService {
     /**
      * Records an AI diagnosis for a session.
      * If confidence is high enough based on risk level, auto-applies the solution.
+     * The session stays open until the result of the repair arrives, see {@link #submitFeedback}.
      *
      * Thread-safety: Uses optimistic locking (@Version) to prevent concurrent modifications.
      * Only processes sessions in DETECTED status to prevent double processing.
@@ -231,7 +230,6 @@ public class DiagnosticSessionService {
         if (shouldAutoApply(solution)) {
             session.markApplied();
             session.setAutoApplied(true);
-            autoResolveSolution(session, solution);
             log.info("AUTO-APPLIED solution for session {} (confidence={}, risk={})",
                     session.getId(), solution.getConfidence(), solution.getRiskLevel());
         }
@@ -278,31 +276,6 @@ public class DiagnosticSessionService {
 
         // MEDIUM (or unknown) risk requires higher confidence
         return confidence >= DiagnosticConstants.CONFIDENCE_AUTO_APPLY_MEDIUM_RISK;
-    }
-
-    /**
-     * Auto-resolves a solution that was automatically applied.
-     * Creates system feedback indicating automatic resolution.
-     */
-    private void autoResolveSolution(DiagnosticSession session, AISolution solution) {
-        SolutionFeedback feedback = new SolutionFeedback(
-                true, // wasEffective - assumed true for auto-applied high-confidence solutions
-                5,    // rating - auto-applied solutions get max rating initially
-                "Auto-applied due to high confidence (" +
-                        String.format("%.1f%%", solution.getConfidence() * 100) + ")",
-                "Solution auto-applied based on confidence threshold",
-                SYSTEM_ACTOR
-        );
-        session.markResolved(feedback);
-
-        // Update learning pattern with auto-apply success
-        learningPatternService.updateLearningPattern(session, true, 5);
-
-        log.info("Auto-resolved session {} for problem code {}",
-                session.getId(), session.getProblemCode());
-
-        // Publish resolution event to notification service
-        publishResolutionEvent(session, true, SYSTEM_ACTOR);
     }
 
     /**
@@ -574,17 +547,31 @@ public class DiagnosticSessionService {
     private static final long STALE_SESSION_THRESHOLD_MINUTES = 2;
 
     /**
+     * Repairs without a result for longer than this are given up. The diagnosis service waits up to
+     * five minutes for the tower and then looks at its next value, so no result is expected after that.
+     */
+    private static final long UNANSWERED_REPAIR_THRESHOLD_MINUTES = 15;
+
+    /**
      * Scheduled task to clean up stale diagnostic sessions.
-     * Runs every 30 seconds to find sessions stuck in DETECTED status and marks them as FAILED.
-     * This prevents sessions from being stuck indefinitely due to AI service failures.
+     * Runs every 30 seconds to find sessions that got no diagnosis, or no result of their repair,
+     * and marks them as FAILED. This prevents sessions from being stuck indefinitely due to AI service failures.
+     * Nothing is learned from them: nobody knows whether the repair worked.
      */
     @Scheduled(fixedRate = 30_000) // Run every 30 seconds for faster cleanup
     @Transactional
     public void cleanupStaleSessions() {
-        LocalDateTime threshold = LocalDateTime.now().minusMinutes(STALE_SESSION_THRESHOLD_MINUTES);
+        failStaleSessions(DiagnosticStatus.DETECTED, STALE_SESSION_THRESHOLD_MINUTES,
+                "AI diagnosis did not complete within timeout");
+        failStaleSessions(DiagnosticStatus.APPLIED, UNANSWERED_REPAIR_THRESHOLD_MINUTES,
+                "No result of the repair arrived within timeout");
+    }
+
+    private void failStaleSessions(DiagnosticStatus status, long thresholdMinutes, String outcome) {
+        LocalDateTime threshold = LocalDateTime.now().minusMinutes(thresholdMinutes);
 
         List<DiagnosticSession> staleSessions = sessionRepository
-                .findByStatusOrderByCreatedAtDesc(DiagnosticStatus.DETECTED)
+                .findByStatusOrderByCreatedAtDesc(status)
                 .stream()
                 .filter(session -> {
                     LocalDateTime createdAt = session.getCreatedAt();
@@ -596,16 +583,16 @@ public class DiagnosticSessionService {
             return;
         }
 
-        log.info("Found {} stale diagnostic sessions (stuck in DETECTED for >{}min), marking as FAILED",
-                staleSessions.size(), STALE_SESSION_THRESHOLD_MINUTES);
+        log.info("Found {} stale diagnostic sessions (stuck in {} for >{}min), marking as FAILED",
+                staleSessions.size(), status, thresholdMinutes);
 
         for (DiagnosticSession session : staleSessions) {
             try {
                 SolutionFeedback errorFeedback = new SolutionFeedback(
                         false,  // wasEffective
                         0,      // rating
-                        "Session timed out - stuck in DETECTED status", // operatorNotes
-                        "AI diagnosis did not complete within timeout", // actualOutcome
+                        "Session timed out - stuck in " + status + " status", // operatorNotes
+                        outcome, // actualOutcome
                         "SYSTEM_CLEANUP" // confirmedBy
                 );
                 session.markFailed(errorFeedback);

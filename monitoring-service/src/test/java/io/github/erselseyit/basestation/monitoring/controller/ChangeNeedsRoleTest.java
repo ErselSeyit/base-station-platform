@@ -62,7 +62,6 @@ class ChangeNeedsRoleTest {
             /api/v1/son/rec-1/execute/result    | {"success": true}
             """;
     private static final String DIAGNOSES = """
-            /api/v1/diagnostics/s-1/command-result            | {"commandId": "c-1", "diagnosticSessionId": "s-1", "success": true}
             /api/v1/diagnostics/by-problem/p-1/healing-result | {"success": true}
             """;
 

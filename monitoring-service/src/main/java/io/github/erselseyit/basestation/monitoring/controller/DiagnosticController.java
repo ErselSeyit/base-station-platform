@@ -209,45 +209,6 @@ public class DiagnosticController {
     }
 
     /**
-     * Receive command execution result from base-station-service.
-     * This automatically updates the learning engine based on whether the command succeeded.
-     */
-    @PostMapping("/{sessionId}/command-result")
-    @PreAuthorize(Roles.HAS_SERVICE)
-    public ResponseEntity<Map<String, Object>> receiveCommandResult(
-            @PathVariable String sessionId,
-            @Valid @RequestBody CommandResultNotification notification) {
-
-        log.info("Received command result for session {}: success={}",
-                sessionId, notification.success());
-
-        // Auto-submit feedback based on command success
-        return Objects.requireNonNull(
-                sessionService.submitFeedback(
-                                sessionId,
-                                notification.success(),
-                                notification.success() ? 5 : 1,  // Auto-rate based on success
-                                "Auto-feedback from command execution",
-                                notification.success() ? "Command executed successfully" : "Command failed",
-                                "system-auto")
-                        .map(session -> {
-                            log.info("Auto-feedback recorded for session {} based on command result", sessionId);
-                            Map<String, Object> response = new java.util.HashMap<>();
-                            response.put(KEY_STATUS, "recorded");
-                            response.put(FIELD_SESSION_ID, sessionId);
-                            response.put("wasEffective", notification.success());
-                            return ResponseEntity.ok(response);
-                        })
-                        .orElseGet(() -> {
-                            Map<String, Object> response = new java.util.HashMap<>();
-                            response.put(KEY_STATUS, "session_not_found");
-                            response.put(FIELD_SESSION_ID, sessionId);
-                            return ResponseEntity.ok(response);
-                        }),
-                ValidationMessages.RESPONSE_NULL_MESSAGE);
-    }
-
-    /**
      * Receive healing execution result from ai-diagnostic self-healing service.
      * Looks up the diagnostic session by problemId and auto-submits feedback.
      */
@@ -312,17 +273,6 @@ public class DiagnosticController {
             @Nullable String operatorNotes,
 
             @Nullable String actualOutcome
-    ) {}
-
-    /**
-     * Notification from base-station-service about command execution result.
-     */
-    public record CommandResultNotification(
-            @NotNull String commandId,
-            @NotNull String diagnosticSessionId,
-            String problemCode,
-            @NotNull Boolean success,
-            Integer returnCode
     ) {}
 
     /**

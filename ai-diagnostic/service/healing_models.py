@@ -105,3 +105,13 @@ class ExecutionResult:
                 if self.completed_at else None
             )
         }
+
+
+@dataclass
+class SentRepair:
+    """A repair whose command is on its way: the tower has to answer, then its value is checked."""
+    action: HealingAction
+    result: ExecutionResult
+    command_id: str
+    sent_at: float
+    check_at: Optional[float] = None  # set once the tower said that it worked
