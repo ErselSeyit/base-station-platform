@@ -86,6 +86,10 @@ public interface BaseStationRepository extends JpaRepository<BaseStation, Long> 
      * 
      * This is a proper geospatial "near" query that calculates actual distance
      * on the Earth's surface, not just bounding box filtering.
+     *
+     * Rounding can lift the cosine just above 1 when the search point is a
+     * station's own position, and PostgreSQL refuses acos() of that, so the
+     * value is kept between -1 and 1.
      * 
      * @param lat center point latitude
      * @param lon center point longitude  
@@ -95,18 +99,18 @@ public interface BaseStationRepository extends JpaRepository<BaseStation, Long> 
     @Query(value = """
             SELECT * FROM base_stations bs
             WHERE (
-                6371 * acos(
+                6371 * acos(LEAST(1.0, GREATEST(-1.0,
                     cos(radians(:lat)) * cos(radians(bs.latitude)) *
                     cos(radians(bs.longitude) - radians(:lon)) +
                     sin(radians(:lat)) * sin(radians(bs.latitude))
-                )
+                )))
             ) <= :radiusKm
             ORDER BY (
-                6371 * acos(
+                6371 * acos(LEAST(1.0, GREATEST(-1.0,
                     cos(radians(:lat)) * cos(radians(bs.latitude)) *
                     cos(radians(bs.longitude) - radians(:lon)) +
                     sin(radians(:lat)) * sin(radians(bs.latitude))
-                )
+                )))
             )
             """, nativeQuery = true)
     List<BaseStation> findStationsNearPoint(

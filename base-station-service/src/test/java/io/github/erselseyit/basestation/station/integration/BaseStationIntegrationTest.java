@@ -342,6 +342,21 @@ class BaseStationIntegrationTest {
         }
 
         @Test
+        @DisplayName("Should find a station when searching from its exact position")
+        void findStationsNearby_FromTheStationItself_FindsIt() throws Exception {
+            // At this position the cosine formula gives 1.0000000000000002.
+            createAndSaveStation("BS-OWN-POSITION", -52.4601, 2.6769);
+
+            mockMvc.perform(get("/api/v1/stations/search/nearby")
+                    .param("lat", "-52.4601")
+                    .param("lon", "2.6769")
+                    .param("radiusKm", "5"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].stationName").value("BS-OWN-POSITION"));
+        }
+
+        @Test
         @DisplayName("Should return empty list when no stations in radius")
         void findStationsNearby_NoResults_ReturnsEmptyList() throws Exception {
             createAndSaveStation("BS-TOKYO", 35.6762, 139.6503); // Tokyo
