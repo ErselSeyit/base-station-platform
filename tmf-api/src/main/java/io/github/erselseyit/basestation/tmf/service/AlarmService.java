@@ -1,6 +1,8 @@
 package io.github.erselseyit.basestation.tmf.service;
 
 import static io.github.erselseyit.basestation.tmf.constants.TMFConstants.EVENT_ALARM_STATE_CHANGE;
+import static io.github.erselseyit.basestation.tmf.util.RequestValues.oneOf;
+import static io.github.erselseyit.basestation.tmf.util.RequestValues.text;
 
 import io.github.erselseyit.basestation.tmf.model.Alarm;
 import io.github.erselseyit.basestation.tmf.model.Alarm.AlarmState;
@@ -49,13 +51,15 @@ public class AlarmService {
         Query query = new Query();
 
         if (state != null && !state.isEmpty()) {
-            query.addCriteria(Criteria.where("state").is(AlarmState.valueOf(state)));
+            query.addCriteria(Criteria.where("state").is(oneOf(AlarmState.class, "state", state)));
         }
         if (perceivedSeverity != null && !perceivedSeverity.isEmpty()) {
-            query.addCriteria(Criteria.where("perceivedSeverity").is(PerceivedSeverity.valueOf(perceivedSeverity)));
+            query.addCriteria(Criteria.where("perceivedSeverity")
+                    .is(oneOf(PerceivedSeverity.class, "perceivedSeverity", perceivedSeverity)));
         }
         if (alarmType != null && !alarmType.isEmpty()) {
-            query.addCriteria(Criteria.where("alarmType").is(Alarm.AlarmType.valueOf(alarmType)));
+            query.addCriteria(Criteria.where("alarmType")
+                    .is(oneOf(Alarm.AlarmType.class, "alarmType", alarmType)));
         }
         if (sourceSystemId != null && !sourceSystemId.isEmpty()) {
             query.addCriteria(Criteria.where("sourceSystemId").is(sourceSystemId));
@@ -227,9 +231,9 @@ public class AlarmService {
 
         Alarm.Comment comment = new Alarm.Comment();
         comment.setId(UUID.randomUUID().toString());
-        comment.setText((String) commentData.get("comment"));
-        comment.setUserId((String) commentData.get("userId"));
-        comment.setSystemId((String) commentData.get("systemId"));
+        comment.setText(text("comment", commentData.get("comment")));
+        comment.setUserId(text("userId", commentData.get("userId")));
+        comment.setSystemId(text("systemId", commentData.get("systemId")));
         comment.setTime(Instant.now());
 
         if (alarm.getComment() == null) {
@@ -342,12 +346,12 @@ public class AlarmService {
     private void applyPatch(Alarm alarm, Map<String, Object> updates) {
         updates.forEach((key, value) -> {
             switch (key) {
-                case "state" -> alarm.setState(AlarmState.valueOf((String) value));
-                case "ackState" -> alarm.setAckState((String) value);
-                case "perceivedSeverity" -> alarm.setPerceivedSeverity(PerceivedSeverity.valueOf((String) value));
-                case "probableCause" -> alarm.setProbableCause((String) value);
-                case "specificProblem" -> alarm.setSpecificProblem((String) value);
-                case "proposedRepairedActions" -> alarm.setProposedRepairedActions((String) value);
+                case "state" -> alarm.setState(oneOf(AlarmState.class, key, value));
+                case "ackState" -> alarm.setAckState(text(key, value));
+                case "perceivedSeverity" -> alarm.setPerceivedSeverity(oneOf(PerceivedSeverity.class, key, value));
+                case "probableCause" -> alarm.setProbableCause(text(key, value));
+                case "specificProblem" -> alarm.setSpecificProblem(text(key, value));
+                case "proposedRepairedActions" -> alarm.setProposedRepairedActions(text(key, value));
                 default -> {
                     // Handle other fields if needed
                 }
@@ -360,7 +364,7 @@ public class AlarmService {
      */
     private void notifyListeners(String eventType, Alarm alarm) {
         listeners.values().forEach(listener -> {
-            String callback = (String) listener.get("callback");
+            Object callback = listener.get("callback");
             if (callback != null) {
                 // Callback notification would be sent via HTTP POST
                 log.debug("[TMF642] Event {} for alarm {} -> {}", eventType, alarm.getId(), callback);

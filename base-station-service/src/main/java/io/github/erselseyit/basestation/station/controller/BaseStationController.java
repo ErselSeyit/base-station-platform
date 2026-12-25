@@ -33,6 +33,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 import org.springframework.lang.Nullable;
@@ -112,11 +113,9 @@ public class BaseStationController {
     @PreAuthorize(Roles.HAS_SERVICE)
     public ResponseEntity<BaseStationDTO> updateStationStatus(
             @Parameter(description = "Station ID") @PathVariable Long id,
-            @Parameter(description = "New status") @RequestBody Map<String, String> body) {
+            @Parameter(description = "New status") @Valid @RequestBody StatusUpdate update) {
         try {
-            StationStatus status = StationStatus.valueOf(
-                    Objects.requireNonNull(body.get("status"), "status field required"));
-            return ResponseEntity.ok(service.updateStationStatus(id, status));
+            return ResponseEntity.ok(service.updateStationStatus(id, update.status()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
@@ -173,5 +172,8 @@ public class BaseStationController {
                 Objects.requireNonNull(lat, "Latitude cannot be null"),
                 Objects.requireNonNull(lon, "Longitude cannot be null"),
                 Objects.requireNonNull(radiusKm, "Radius cannot be null")));
+    }
+
+    public record StatusUpdate(@NotNull(message = "status is required") StationStatus status) {
     }
 }

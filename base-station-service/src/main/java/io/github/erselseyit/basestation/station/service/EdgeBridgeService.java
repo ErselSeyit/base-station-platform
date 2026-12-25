@@ -5,6 +5,7 @@ import io.github.erselseyit.basestation.station.model.EdgeBridgeInstance.BridgeS
 import io.github.erselseyit.basestation.station.repository.EdgeBridgeRepository;
 import io.github.erselseyit.basestation.common.audit.AuditLogger;
 import io.github.erselseyit.basestation.common.audit.AuditLogger.AuditAction;
+import jakarta.validation.constraints.NotBlank;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -245,6 +246,7 @@ public class EdgeBridgeService {
      * Registration request from edge-bridge.
      */
     public record EdgeBridgeRegistration(
+            @NotBlank(message = "Bridge ID is required")
             String bridgeId,
             String name,
             String hostname,

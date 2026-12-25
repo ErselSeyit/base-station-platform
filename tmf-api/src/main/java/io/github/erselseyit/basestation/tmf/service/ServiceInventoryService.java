@@ -1,6 +1,9 @@
 package io.github.erselseyit.basestation.tmf.service;
 
 import static io.github.erselseyit.basestation.tmf.constants.TMFConstants.*;
+import static io.github.erselseyit.basestation.tmf.util.RequestValues.flag;
+import static io.github.erselseyit.basestation.tmf.util.RequestValues.text;
+import static io.github.erselseyit.basestation.tmf.util.RequestValues.time;
 
 import io.github.erselseyit.basestation.tmf.model.Service;
 import io.github.erselseyit.basestation.tmf.repository.ServiceRepository;
@@ -273,13 +276,13 @@ public class ServiceInventoryService {
     private void applyPatch(Service service, Map<String, Object> updates) {
         updates.forEach((key, value) -> {
             switch (key) {
-                case "name" -> service.setName((String) value);
-                case "description" -> service.setDescription((String) value);
-                case "category" -> service.setCategory((String) value);
-                case FIELD_STATE -> service.setState((String) value);
-                case "isServiceEnabled" -> service.setServiceEnabled((Boolean) value);
-                case "startDate" -> service.setStartDate(Instant.parse((String) value));
-                case "endDate" -> service.setEndDate(Instant.parse((String) value));
+                case "name" -> service.setName(text(key, value));
+                case "description" -> service.setDescription(text(key, value));
+                case "category" -> service.setCategory(text(key, value));
+                case FIELD_STATE -> service.setState(text(key, value));
+                case "isServiceEnabled" -> service.setServiceEnabled(flag(key, value));
+                case "startDate" -> service.setStartDate(time(key, value));
+                case "endDate" -> service.setEndDate(time(key, value));
                 default -> {
                     // Handle nested objects if needed
                 }
@@ -292,7 +295,7 @@ public class ServiceInventoryService {
      */
     private void notifyListeners(String eventType, Service service) {
         listeners.values().forEach(listener -> {
-            String callback = (String) listener.get("callback");
+            Object callback = listener.get("callback");
             if (callback != null) {
                 // Callback notification would be sent via HTTP POST
                 log.debug("[TMF638] Event {} for service {} -> {}", eventType, service.getId(), callback);
