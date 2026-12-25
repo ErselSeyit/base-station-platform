@@ -115,7 +115,7 @@ public class MonitoringService {
 
     /**
      * Gets metrics by time range with a limit to prevent OOM on large datasets.
-     * Results are cached in Redis. Cache key rounds to day boundaries to maximize hit rate.
+     * Not cached: every time range is its own question, and the answer must hold the newest values.
      *
      * @param start the start time (must not be null)
      * @param end the end time (must not be null)
@@ -123,7 +123,6 @@ public class MonitoringService {
      * @param sortAsc true for ascending (oldest first), false for descending (newest first)
      * @return a list of metric DTOs (never null, may be empty)
      */
-    @Cacheable(value = METRICS_CACHE, key = "#start.toLocalDate().toString() + '-' + #end.toLocalDate().toString() + '-' + #limit + '-' + #sortAsc")
     public List<MetricDataDTO> getMetricsByTimeRangeWithLimit(LocalDateTime start, LocalDateTime end, int limit, boolean sortAsc) {
         Sort.Direction direction = sortAsc ? Sort.Direction.ASC : Sort.Direction.DESC;
         Pageable pageable = PageRequest.of(0, limit, Sort.by(direction, FIELD_TIMESTAMP));
