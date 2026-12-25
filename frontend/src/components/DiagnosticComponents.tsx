@@ -8,6 +8,7 @@
 import {
   CheckCircle as CheckIcon,
   Error as ErrorIcon,
+  HourglassTop as WaitingIcon,
   Warning as WarningIcon,
   AutoFixHigh as AutoFixIcon,
   Speed as SpeedIcon,
@@ -192,9 +193,14 @@ export function getProblemIcon(type: string) {
 // Status Chip
 // ============================================================================
 
+// A repair that was sent and has no result yet: neither done nor failed.
+const WAITING_CONFIG = { color: CSS_VARS.statusMaintenance, bg: CSS_VARS.statusWarningBg, border: CSS_VARS.statusWarningBorder, icon: <WaitingIcon sx={{ fontSize: 14 }} /> }
+
 const STATUS_CONFIGS: Record<string, { color: string; bg: string; border: string; icon: React.ReactElement }> = {
   RESOLVED: { color: CSS_VARS.statusActive, bg: CSS_VARS.statusActiveBg, border: CSS_VARS.statusActiveBorder, icon: <CheckIcon sx={{ fontSize: 14 }} /> },
   DIAGNOSED: { color: CSS_VARS.statusMaintenance, bg: CSS_VARS.statusWarningBg, border: CSS_VARS.statusWarningBorder, icon: <AutoFixIcon sx={{ fontSize: 14 }} /> },
+  APPLIED: WAITING_CONFIG,
+  PENDING_CONFIRMATION: WAITING_CONFIG,
   DETECTED: { color: CSS_VARS.statusOffline, bg: CSS_VARS.statusErrorBg, border: CSS_VARS.statusErrorBorder, icon: <ErrorIcon sx={{ fontSize: 14 }} /> },
   FAILED: { color: CSS_VARS.mono500, bg: CSS_VARS.mono100, border: CSS_VARS.mono400, icon: <ErrorIcon sx={{ fontSize: 14 }} /> },
 }

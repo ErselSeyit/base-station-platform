@@ -4,11 +4,11 @@
 
 | Area | Framework | Count |
 | ---- | --------- | ----- |
-| Backend (Java) | JUnit 5 + Mockito + Testcontainers | 62 test classes, 700+ tests |
-| Frontend | Vitest + React Testing Library | 318 unit tests (15 files) |
+| Backend (Java) | JUnit 5 + Mockito + Testcontainers | 80 test classes, 1,100+ tests |
+| Frontend | Vitest + React Testing Library | 321 unit tests (16 files) |
 | Frontend E2E | Playwright | 19 cases (5 specs) |
 | Edge bridge (Go) | `go test` | 9 packages under test |
-| AI diagnostic (Python) | pytest | 229 tests (`pytest` in `ai-diagnostic/`) |
+| AI diagnostic (Python) | pytest | 250 tests (`pytest` in `ai-diagnostic/`) |
 | Device protocol (C) | custom harness | 21 tests (`make -C device-protocol-c test`) |
 
 Coverage is tracked as an indicator, not a gate. Following Khorikov's

@@ -162,6 +162,7 @@ public class DeviceCommandService {
 
     /**
      * Record command execution result (called by edge-bridge).
+     * The diagnosis service reads the results of its own commands here and reports what came of a repair.
      */
     @Transactional
     public Optional<DeviceCommand> recordResult(String commandId, boolean success,
@@ -179,9 +180,6 @@ public class DeviceCommandService {
 
                     log.info("Command {} completed: success={}, returnCode={}",
                             commandId, success, returnCode);
-
-                    // Notify monitoring service about result (for AI learning)
-                    notifyMonitoringService(saved);
 
                     // Notify SON about result if this is a SON-sourced command
                     if (saved.getSource() == CommandSource.SON && saved.getSonRecommendationId() != null) {
@@ -240,36 +238,6 @@ public class DeviceCommandService {
             }
         }
         return false;
-    }
-
-    /**
-     * Notify monitoring service about command result (for AI learning feedback).
-     */
-    private void notifyMonitoringService(DeviceCommand command) {
-        if (command.getDiagnosticSessionId() == null || command.getDiagnosticSessionId().isEmpty()) {
-            return; // Not an AI-generated command
-        }
-
-        try {
-            var feedback = Map.of(
-                    "commandId", command.getId(),
-                    "diagnosticSessionId", command.getDiagnosticSessionId(),
-                    "problemCode", command.getProblemCode() != null ? command.getProblemCode() : "",
-                    "success", command.getSuccess(),
-                    "returnCode", command.getReturnCode() != null ? command.getReturnCode() : 0);
-
-            restClient.post()
-                    .uri(monitoringServiceUrl + "/api/v1/diagnostics/{sessionId}/command-result",
-                            command.getDiagnosticSessionId())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(feedback)
-                    .retrieve()
-                    .toBodilessEntity();
-
-            log.debug("Notified monitoring service about command result: {}", command.getId());
-        } catch (Exception e) {
-            log.warn("Failed to notify monitoring service: {}", e.getMessage(), e);
-        }
     }
 
     /**

@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 # Value types extracted to service/healing_models.py; re-exported so existing
 # importers (from ...self_healing import HealingAction, ActionType, ...) keep working.
 from .healing_models import (  # noqa: F401
-    ActionType, ExecutionStatus, RiskLevel, HealingAction, ExecutionResult,
+    ActionType, ExecutionStatus, RiskLevel, HealingAction, ExecutionResult, SentRepair,
 )
 
 
@@ -46,15 +46,10 @@ class SelfHealingService:
     - Predictive maintenance for proactive fixes
     """
 
-    # Action handlers registry
+    # The kinds of action that a tower has a command for
     ACTION_HANDLERS: Dict[ActionType, str] = {
         ActionType.PARAMETER_CHANGE: "_execute_parameter_change",
         ActionType.SERVICE_RESTART: "_execute_service_restart",
-        ActionType.LOAD_BALANCE: "_execute_load_balance",
-        ActionType.POWER_CYCLE: "_execute_power_cycle",
-        ActionType.FAILOVER: "_execute_failover",
-        ActionType.TRAFFIC_REDIRECT: "_execute_traffic_redirect",
-        ActionType.ALARM_SUPPRESS: "_execute_alarm_suppress",
     }
 
     # Risk-based auto-execution policy
@@ -90,6 +85,9 @@ class SelfHealingService:
         self.pending_actions: Dict[str, HealingAction] = {}
         self.executing_actions: Dict[str, HealingAction] = {}
         self.completed_results: deque = deque(maxlen=1000)
+        # Repairs without a result yet; only the worker uses this
+        self._sent_repairs: Dict[str, SentRepair] = {}
+        self._clock = time.monotonic
 
         # Per-station execution tracking
         self.station_active_count: Dict[str, int] = defaultdict(int)
@@ -426,26 +424,28 @@ class SelfHealingService:
         """Main worker loop for executing actions."""
         while self._running:
             try:
-                self._process_pending_actions()
+                self._work_once()
                 time.sleep(1)  # Check every second
             except Exception as e:
                 logger.error(f"Worker loop error: {e}")
                 time.sleep(5)
 
+    def _work_once(self):
+        """One round of the worker: send what is ready, then look at what the towers answered."""
+        self._process_pending_actions()
+        self._process_sent_repairs()
+
     def _process_pending_actions(self):
         """Process pending actions that are ready for execution."""
         with self._lock:
-            ready_actions = [
-                a for a in self.pending_actions.values()
-                if a.auto_execute and
-                self.station_active_count[a.station_id] < self.max_concurrent
-            ]
+            ready_actions = [a for a in self.pending_actions.values() if a.auto_execute]
 
         for action in ready_actions:
-            self._execute_action(action)
+            if self.station_active_count[action.station_id] < self.max_concurrent:
+                self._execute_action(action)
 
     def _execute_action(self, action: HealingAction):
-        """Execute a single healing action."""
+        """Send a healing action to the tower. Whether it worked is known when the tower has answered."""
         with self._lock:
             if action.id in self.executing_actions:
                 return  # Already executing
@@ -462,66 +462,89 @@ class SelfHealingService:
 
         try:
             logger.info(f"Executing action {action.id}: {action.description}")
-
-            # Get the appropriate handler
-            handler_name = self.ACTION_HANDLERS.get(action.action_type)
-            if handler_name and hasattr(self, handler_name):
-                handler = getattr(self, handler_name)
-                success, output = handler(action)
-            else:
-                success, output = self._execute_generic(action)
-
-            # For AI diagnostic actions: suppress anomaly and verify metrics
-            if success and action.source == "ai-diagnostic":
-                success, output = self._post_healing_check(action, output)
-
-            result.completed_at = datetime.now(timezone.utc)
-            result.output = output
-
-            if success:
-                result.status = ExecutionStatus.SUCCESS
-                self.stats["successful"] += 1
-                logger.info(f"Action {action.id} completed successfully")
-            else:
-                result.status = ExecutionStatus.FAILED
-                result.error = output
-                self.stats["failed"] += 1
-                logger.warning(f"Action {action.id} failed: {output}")
-
-                # Attempt rollback if available
-                if action.rollback_action:
-                    self._perform_rollback(action, result)
-
+            handler = getattr(self, self.ACTION_HANDLERS.get(action.action_type, "_execute_without_command"))
+            sent, answer = handler(action)
         except Exception as e:
-            result.completed_at = datetime.now(timezone.utc)
-            result.status = ExecutionStatus.FAILED
-            result.error = str(e)
-            self.stats["failed"] += 1
             logger.error(f"Action {action.id} exception: {e}")
+            sent, answer = False, str(e)
 
-        finally:
-            with self._lock:
-                self.executing_actions.pop(action.id, None)
-                self.station_active_count[action.station_id] -= 1
-                self.completed_results.append(result)
-                # deque maxlen automatically keeps only last 1000 results
+        if sent:
+            self._sent_repairs[action.id] = SentRepair(action, result, command_id=answer, sent_at=self._clock())
+        else:
+            self._finish(action, result, ExecutionStatus.FAILED, answer)
 
-            self._notify_source(action, result)
+    def _process_sent_repairs(self):
+        """Finish the repairs that have a result by now."""
+        for repair in list(self._sent_repairs.values()):
+            try:
+                if repair.check_at is None:
+                    self._read_answer(repair)
+                elif self._clock() >= repair.check_at:
+                    self._check_value(repair)
+            except requests.RequestException as e:
+                # Nobody knows what the towers answered. The others would only fail the same way.
+                logger.warning("No answer from the station service, asking again: %s", e)
+                return
+            except Exception as e:
+                logger.error(f"Action {repair.action.id} exception: {e}")
+                self._finish(repair.action, repair.result, ExecutionStatus.FAILED, str(e))
 
-    def _post_healing_check(self, action: HealingAction, output: str) -> tuple[bool, str]:
-        """Verify metrics returned to normal after healing command was sent.
+    def _read_answer(self, repair: SentRepair):
+        """Look up what the tower answered. Without an answer the repair stays open until its time limit."""
+        action, result = repair.action, repair.result
+        command = self._get_device_command(repair)
+        status = command.get("status")
 
-        The command flow already handles fault clearing:
-          base-station-service → edge-bridge → EXECUTE_COMMAND → device-simulator
-        So we only need to verify that metrics actually improved.
-        """
-        verified, verify_msg = self._verify_metrics(action)
-        if not verified:
-            logger.info("Post-healing verification FAILED for %s: %s", action.id, verify_msg)
-            return False, verify_msg
+        if status == "COMPLETED":
+            result.output = command.get("output") or "The tower carried out the command"
+            if self._has_limits(action):
+                repair.check_at = self._clock() + self._VERIFY_DELAY
+            else:
+                self._finish(action, result, ExecutionStatus.SUCCESS, result.output)
+        elif status == "FAILED":
+            reason = (command.get("errorMessage") or command.get("output")
+                      or f"The tower could not carry out the command (code {command.get('returnCode')})")
+            self._finish(action, result, ExecutionStatus.FAILED, reason)
+        elif status == "CANCELLED":
+            self._finish(action, result, ExecutionStatus.FAILED, "The command was cancelled")
+        elif self._clock() - repair.sent_at > action.timeout_seconds:
+            self._finish(action, result, ExecutionStatus.TIMEOUT,
+                         f"The tower did not answer within {action.timeout_seconds} seconds")
 
-        logger.info("Post-healing verification PASSED for %s: %s", action.id, verify_msg)
-        return True, output
+    def _check_value(self, repair: SentRepair):
+        """The tower said that it worked, so its newest value has to be normal again."""
+        normal, detail = self._verify_metrics(repair.action)
+        logger.info("Value after %s: %s", repair.action.id, detail)
+        if normal:
+            self._finish(repair.action, repair.result, ExecutionStatus.SUCCESS, repair.result.output)
+        else:
+            self._finish(repair.action, repair.result, ExecutionStatus.FAILED, detail)
+
+    def _finish(self, action: HealingAction, result: ExecutionResult, status: ExecutionStatus, answer: str):
+        """Count the result of an action once and tell the service it came from."""
+        succeeded = status == ExecutionStatus.SUCCESS
+        result.status = status
+        result.completed_at = datetime.now(timezone.utc)
+        result.output = answer
+        if succeeded:
+            logger.info(f"Action {action.id} completed successfully")
+        else:
+            result.error = answer
+            logger.warning(f"Action {action.id} failed: {answer}")
+
+        # Only what reached the tower can be rolled back
+        if not succeeded and action.rollback_action and action.id in self._sent_repairs:
+            self._perform_rollback(action, result)
+
+        self._sent_repairs.pop(action.id, None)
+        with self._lock:
+            self.stats["successful" if succeeded else "failed"] += 1
+            self.executing_actions.pop(action.id, None)
+            self.station_active_count[action.station_id] -= 1
+            self.completed_results.append(result)
+            # deque maxlen automatically keeps only last 1000 results
+
+        self._notify_source(action, result)
 
     def _notify_source(self, action: HealingAction, result: 'ExecutionResult'):
         """Send callback notification to the action's originating service."""
@@ -540,11 +563,9 @@ class SelfHealingService:
             except Exception as e:
                 logger.error(f"Diagnostic callback failed: {e}")
 
-    def _execute_generic(self, action: HealingAction) -> tuple[bool, str]:
-        """Generic action execution (placeholder for real implementation)."""
-        # In production, this would communicate with the device
-        logger.info(f"Generic execution for {action.action_type.value}")
-        return True, f"Executed {action.action_type.value} on {action.station_id}"
+    def _execute_without_command(self, action: HealingAction) -> tuple[bool, str]:
+        """For the kinds of action that no tower command exists for yet."""
+        return False, f"Nothing was sent: towers have no command for {action.action_type.value}"
 
     def _execute_parameter_change(self, action: HealingAction) -> tuple[bool, str]:
         """Execute a parameter change by creating a command via base-station-service.
@@ -587,32 +608,6 @@ class SelfHealingService:
             command_params={"component": "radio"},
         )
 
-    def _execute_load_balance(self, action: HealingAction) -> tuple[bool, str]:
-        """Execute a load balancing action."""
-        logger.info(f"Load balancing on {action.station_id}")
-        return True, f"Traffic redistributed from {action.station_id}"
-
-    def _execute_power_cycle(self, action: HealingAction) -> tuple[bool, str]:
-        """Execute a power cycle action."""
-        logger.info(f"Power cycling {action.station_id}")
-        # This is high-risk, would need careful implementation
-        return True, f"Power cycle completed on {action.station_id}"
-
-    def _execute_failover(self, action: HealingAction) -> tuple[bool, str]:
-        """Execute a failover action."""
-        logger.info(f"Initiating failover for {action.station_id}")
-        return True, f"Failover completed for {action.station_id}"
-
-    def _execute_traffic_redirect(self, action: HealingAction) -> tuple[bool, str]:
-        """Execute a traffic redirect action."""
-        logger.info(f"Redirecting traffic from {action.station_id}")
-        return True, f"Traffic redirected from {action.station_id}"
-
-    def _execute_alarm_suppress(self, action: HealingAction) -> tuple[bool, str]:
-        """Execute an alarm suppression action."""
-        logger.info(f"Suppressing alarms for {action.station_id}")
-        return True, f"Alarms suppressed for maintenance on {action.station_id}"
-
     def _get_service_auth_headers(self) -> Dict[str, str]:
         """Build auth headers for service-to-service calls to Java backend."""
         headers = {
@@ -642,16 +637,9 @@ class SelfHealingService:
         binary protocol, and the result flows back through the same path.
 
         POST /api/v1/stations/{stationId}/commands/ai
+
+        Returns (True, id of the command) or (False, why it could not be created).
         """
-        base_station_url = os.environ.get(
-            "BASE_STATION_SERVICE_URL", "http://base-station-service:8081"
-        )
-
-        # Parse station number (action.station_id may be "1" or "STATION-1")
-        station_num = action.station_id
-        if station_num.startswith("STATION-"):
-            station_num = station_num.split("-", 1)[1]
-
         problem_code = action.parameters.get("problem_code", "unknown")
         confidence = action.parameters.get("confidence")
         risk_level = action.risk_level.value
@@ -668,7 +656,7 @@ class SelfHealingService:
             "riskLevel": risk_level,
         }
 
-        url = f"{base_station_url}/api/v1/stations/{station_num}/commands/ai"
+        url = f"{self._commands_url(action)}/ai"
         logger.info("Creating device command: POST %s", url)
         logger.info("  Body: %s", json.dumps(request_body))
 
@@ -681,13 +669,12 @@ class SelfHealingService:
             )
             if resp.status_code == 201:
                 cmd = resp.json()
-                cmd_id = cmd.get("id", "?")
-                cmd_status = cmd.get("status", "?")
+                cmd_id = str(cmd["id"])
                 logger.info(
                     "Command created: id=%s status=%s type=%s",
-                    cmd_id, cmd_status, command_type,
+                    cmd_id, cmd.get("status", "?"), command_type,
                 )
-                return True, f"Command {cmd_id} created ({cmd_status})"
+                return True, cmd_id
 
             logger.warning(
                 "Failed to create command: HTTP %d — %s",
@@ -698,31 +685,44 @@ class SelfHealingService:
             logger.error("Error creating device command: %s", e)
             return False, f"Command creation error: {e}"
 
-    # Configurable delay (seconds) before post-healing metric check
-    _VERIFY_DELAY = int(os.environ.get("HEALING_VERIFY_DELAY", "5"))
+    def _get_device_command(self, repair: SentRepair) -> Dict[str, Any]:
+        """The command as base-station-service knows it now, empty if it cannot tell."""
+        resp = requests.get(
+            f"{self._commands_url(repair.action)}/{repair.command_id}",
+            headers=self._get_service_auth_headers(),
+            timeout=5,
+        )
+        if not resp.ok:
+            logger.warning("Command %s could not be read: HTTP %s", repair.command_id, resp.status_code)
+            return {}
+        return resp.json()
+
+    def _commands_url(self, action: HealingAction) -> str:
+        base_station_url = os.environ.get("BASE_STATION_SERVICE_URL", "http://base-station-service:8081")
+        return f"{base_station_url}/api/v1/stations/{self._station_number(action)}/commands"
+
+    @staticmethod
+    def _station_number(action: HealingAction) -> str:
+        """The station's number; action.station_id may be "1" or "STATION-1"."""
+        return action.station_id.removeprefix("STATION-")
+
+    # Seconds between the tower's answer and the look at its value. Has to be longer than
+    # the time between two measurements, or the value is still the one from before the repair.
+    _VERIFY_DELAY = int(os.environ.get("HEALING_VERIFY_DELAY", "45"))
+
+    # What an action has to name so that its value can be checked after the repair
+    _LIMITS = ("metric_type", "threshold", "higher_is_worse")
+
+    def _has_limits(self, action: HealingAction) -> bool:
+        return all(action.parameters.get(name) is not None for name in self._LIMITS)
 
     def _verify_metrics(self, action: HealingAction) -> tuple[bool, str]:
         """Query monitoring service to verify the metric actually improved."""
-        params = action.parameters
-        metric_type = params.get("metric_type")
-        threshold = params.get("threshold")
-        higher_is_worse = params.get("higher_is_worse")
-
-        if not metric_type or threshold is None or higher_is_worse is None:
-            return True, "No metric verification info available"
-
-        # Parse station number from "STATION-1" format
-        station_num = action.station_id
-        if station_num.startswith("STATION-"):
-            station_num = station_num.split("-", 1)[1]
-
-        # Wait for at least one fresh metric reading
-        time.sleep(self._VERIFY_DELAY)
-
+        metric_type, threshold, higher_is_worse = (action.parameters[name] for name in self._LIMITS)
         monitoring_url = os.environ.get(
             "MONITORING_SERVICE_URL", "http://monitoring-service:8082"
         )
-        url = f"{monitoring_url}/api/v1/metrics/station/{station_num}/type/{metric_type}"
+        url = f"{monitoring_url}/api/v1/metrics/station/{self._station_number(action)}/type/{metric_type}"
 
         try:
             headers = self._get_service_auth_headers()
@@ -735,7 +735,7 @@ class SelfHealingService:
             if not metrics:
                 return True, "No metrics returned for verification"
 
-            latest = metrics[-1] if isinstance(metrics, list) else metrics
+            latest = max(metrics, key=lambda m: m.get("timestamp") or "")
             current_value = latest.get("value")
             if current_value is None:
                 return True, "No value in latest metric"

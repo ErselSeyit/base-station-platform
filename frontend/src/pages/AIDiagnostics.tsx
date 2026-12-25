@@ -126,6 +126,7 @@ const STATUS_FILTERS: { value: DiagnosticStatusFilter | 'ALL'; label: string; co
   { value: 'ALL', label: 'All', color: 'var(--mono-600)' },
   { value: 'RESOLVED', label: 'Resolved', color: 'var(--status-active)' },
   { value: 'FAILED', label: 'Failed', color: 'var(--status-offline)' },
+  { value: 'APPLIED', label: 'Applied', color: 'var(--status-maintenance)' },
   { value: 'PENDING_CONFIRMATION', label: 'Pending', color: 'var(--status-maintenance)' },
   { value: 'DIAGNOSED', label: 'Diagnosed', color: 'var(--status-info)' },
   { value: 'DETECTED', label: 'Detected', color: 'var(--mono-500)' },

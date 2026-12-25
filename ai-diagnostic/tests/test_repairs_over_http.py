@@ -21,11 +21,11 @@ def sent(monkeypatch):
 
     def record(_self, action, command_type, command_params):
         commands.append((action.parameters["problem_code"], command_type))
-        return True, "created"
+        return True, "cmd-1"
 
     service = self_healing.SelfHealingService
     monkeypatch.setattr(service, "_create_device_command", record)
-    monkeypatch.setattr(service, "_verify_metrics", lambda _self, _action: (True, "normal"))
+    monkeypatch.setattr(service, "_get_device_command", lambda _self, _repair: {"status": "COMPLETED"})
     monkeypatch.setattr(healing_integration, "_get_monitoring_callback", lambda: None)
     monkeypatch.setattr(self_healing, "_healing_service", None)
     yield commands
