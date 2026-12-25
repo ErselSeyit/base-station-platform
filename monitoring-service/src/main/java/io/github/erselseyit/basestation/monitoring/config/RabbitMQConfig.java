@@ -1,5 +1,7 @@
 package io.github.erselseyit.basestation.monitoring.config;
 
+import java.time.Duration;
+
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Exchange;
@@ -8,14 +10,13 @@ import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.retry.RetryPolicy;
+import org.springframework.core.retry.RetryTemplate;
 import org.springframework.lang.NonNull;
-import org.springframework.retry.backoff.ExponentialBackOffPolicy;
-import org.springframework.retry.policy.SimpleRetryPolicy;
-import org.springframework.retry.support.RetryTemplate;
 
 import io.github.erselseyit.basestation.common.constants.MessagingConstants;
 
@@ -119,8 +120,8 @@ public class RabbitMQConfig {
 
     @Bean
     @NonNull
-    public Jackson2JsonMessageConverter messageConverter() {
-        return new Jackson2JsonMessageConverter();
+    public JacksonJsonMessageConverter messageConverter() {
+        return new JacksonJsonMessageConverter(MessagingConstants.EVENT_PACKAGE);
     }
 
     @Bean
@@ -157,20 +158,14 @@ public class RabbitMQConfig {
     @Bean
     @NonNull
     public RetryTemplate retryTemplate() {
-        RetryTemplate retryTemplate = new RetryTemplate();
+        // maxAttempts counts the first try, maxRetries does not
+        RetryPolicy retryPolicy = RetryPolicy.builder()
+                .maxRetries(retryConfig.getMaxAttempts() - 1L)
+                .delay(Duration.ofMillis(retryConfig.getInitialBackoffMs()))
+                .multiplier(retryConfig.getMultiplier())
+                .maxDelay(Duration.ofMillis(retryConfig.getMaxIntervalMs()))
+                .build();
 
-        // Retry policy from config
-        SimpleRetryPolicy retryPolicy = new SimpleRetryPolicy();
-        retryPolicy.setMaxAttempts(retryConfig.getMaxAttempts());
-        retryTemplate.setRetryPolicy(retryPolicy);
-
-        // Exponential backoff from config
-        ExponentialBackOffPolicy backOffPolicy = new ExponentialBackOffPolicy();
-        backOffPolicy.setInitialInterval(retryConfig.getInitialBackoffMs());
-        backOffPolicy.setMultiplier(retryConfig.getMultiplier());
-        backOffPolicy.setMaxInterval(retryConfig.getMaxIntervalMs());
-        retryTemplate.setBackOffPolicy(backOffPolicy);
-
-        return retryTemplate;
+        return new RetryTemplate(retryPolicy);
     }
 }

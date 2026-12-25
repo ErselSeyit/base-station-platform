@@ -4,14 +4,17 @@ server:
 spring:
   application:
     name: tmf-api
-  data:
-    mongodb:
-      host: ${SPRING_DATA_MONGODB_HOST:localhost}
-      port: ${SPRING_DATA_MONGODB_PORT:27017}
-      database: ${SPRING_DATA_MONGODB_DATABASE:tmf_inventory}
-      username: ${SPRING_DATA_MONGODB_USERNAME:}
-      password: ${SPRING_DATA_MONGODB_PASSWORD:}
-      authentication-database: ${SPRING_DATA_MONGODB_AUTHENTICATION_DATABASE:admin}
+  jackson:
+    # A yes/no field that a client leaves out or sends as null counts as false
+    deserialization:
+      fail-on-null-for-primitives: false
+  mongodb:
+    host: ${SPRING_DATA_MONGODB_HOST:localhost}
+    port: ${SPRING_DATA_MONGODB_PORT:27017}
+    database: ${SPRING_DATA_MONGODB_DATABASE:tmf_inventory}
+    username: ${SPRING_DATA_MONGODB_USERNAME:}
+    password: ${SPRING_DATA_MONGODB_PASSWORD:}
+    authentication-database: ${SPRING_DATA_MONGODB_AUTHENTICATION_DATABASE:admin}
 
 # OpenAPI Documentation
 springdoc:
@@ -44,9 +47,9 @@ management:
   endpoint:
     health:
       show-details: when_authorized
-  metrics:
-    export:
-      prometheus:
+  prometheus:
+    metrics:
+      export:
         enabled: true
 
 # Logging

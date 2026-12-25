@@ -62,16 +62,16 @@ management:
   endpoint:
     health:
       show-details: when_authorized
-  metrics:
-    export:
-      prometheus:
+  prometheus:
+    metrics:
+      export:
         enabled: true
   tracing:
     sampling:
       probability: ${TRACING_SAMPLE_PROBABILITY:0.1}
-  zipkin:
-    tracing:
-      endpoint: ${MANAGEMENT_TRACING_ENDPOINT:http://zipkin:9411/api/v2/spans}
+    export:
+      zipkin:
+        endpoint: ${MANAGEMENT_TRACING_ENDPOINT:http://zipkin:9411/api/v2/spans}
 
 logging:
   level:

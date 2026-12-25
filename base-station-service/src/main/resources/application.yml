@@ -21,8 +21,12 @@ spring:
     locations: classpath:db/migration
     validate-on-migrate: true
   jackson:
-    serialization:
-      write-dates-as-timestamps: false
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
+    # A yes/no field that a client leaves out or sends as null counts as false
+    deserialization:
+      fail-on-null-for-primitives: false
 
 server:
   port: 8081
@@ -35,17 +39,17 @@ management:
   endpoint:
     health:
       show-details: when_authorized
-  metrics:
-    export:
-      prometheus:
+  prometheus:
+    metrics:
+      export:
         enabled: true
   tracing:
     sampling:
       # Use 10% sampling in production, 100% in dev for debugging
       probability: ${TRACING_SAMPLE_PROBABILITY:0.1}
-  zipkin:
-    tracing:
-      endpoint: ${MANAGEMENT_TRACING_ENDPOINT:http://zipkin:9411/api/v2/spans}
+    export:
+      zipkin:
+        endpoint: ${MANAGEMENT_TRACING_ENDPOINT:http://zipkin:9411/api/v2/spans}
 
 monitoring:
   service:

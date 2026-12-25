@@ -21,7 +21,7 @@ Reproduce:
 ```bash
 java -Xmx512m -jar tmf-api/target/tmf-api-1.0.0.jar \
   --server.port=8086 \
-  --spring.data.mongodb.uri=mongodb://localhost:27017/tmf_inventory \
+  --spring.mongodb.uri=mongodb://localhost:27017/tmf_inventory \
   --security.internal.enabled=false &
 python3 scripts/loadtest.py http://localhost:8086/actuator/health 20 12
 ```

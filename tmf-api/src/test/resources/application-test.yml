@@ -1,7 +1,8 @@
 spring:
+  mongodb:
+    uri: mongodb://localhost:27017/tmf_test
   data:
     mongodb:
-      uri: mongodb://localhost:27017/tmf_test
       auto-index-creation: true
 
   security:

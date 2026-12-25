@@ -6,15 +6,16 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer;
+import tools.jackson.databind.ext.javatime.ser.LocalDateTimeSerializer;
+import tools.jackson.databind.module.SimpleModule;
 
 /**
  * Jackson configuration for consistent date/time handling.
@@ -34,22 +35,21 @@ public class JacksonConfig {
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
 
     @Bean
-    public Jackson2ObjectMapperBuilderCustomizer jacksonCustomizer() {
+    public JsonMapperBuilderCustomizer jacksonCustomizer() {
         return builder -> {
-            builder.featuresToDisable(
-                SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
-                DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE
+            builder.disable(
+                DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS,
+                DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE
             );
 
             // Register custom serializer/deserializer for consistent ISO date format
-            JavaTimeModule javaTimeModule = new JavaTimeModule();
-            javaTimeModule.addSerializer(LocalDateTime.class,
+            SimpleModule dateModule = new SimpleModule("utc-local-date-time");
+            dateModule.addSerializer(LocalDateTime.class,
                     new LocalDateTimeSerializer(ISO_DATE_TIME_UTC));
-            javaTimeModule.addDeserializer(LocalDateTime.class,
+            dateModule.addDeserializer(LocalDateTime.class,
                     new FlexibleLocalDateTimeDeserializer());
 
-            // Use modulesToInstall to add to existing modules rather than replace
-            builder.modulesToInstall(javaTimeModule);
+            builder.addModule(dateModule);
         };
     }
 
@@ -69,9 +69,7 @@ public class JacksonConfig {
         }
 
         @Override
-        protected LocalDateTime _fromString(com.fasterxml.jackson.core.JsonParser p,
-                com.fasterxml.jackson.databind.DeserializationContext ctxt, String string)
-                throws java.io.IOException {
+        protected LocalDateTime _fromString(JsonParser p, DeserializationContext ctxt, String string) {
 
             if (string == null || string.isEmpty()) {
                 return null;

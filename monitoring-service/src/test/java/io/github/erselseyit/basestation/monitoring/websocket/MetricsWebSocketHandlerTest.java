@@ -26,7 +26,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.github.erselseyit.basestation.monitoring.support.MongoTestContainerConfig;
 import io.github.erselseyit.basestation.monitoring.dto.MetricDataDTO;
 import io.github.erselseyit.basestation.monitoring.model.MetricType;
