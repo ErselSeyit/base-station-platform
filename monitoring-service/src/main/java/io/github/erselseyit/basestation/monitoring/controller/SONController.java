@@ -222,6 +222,7 @@ public class SONController {
     @ApiResponse(responseCode = "200", description = "Execution started")
     @ApiResponse(responseCode = "404", description = "Recommendation not found or not approved")
     @PostMapping("/{id}/execute/start")
+    @PreAuthorize(Roles.HAS_OPERATOR_OR_SERVICE)
     public ResponseEntity<SONRecommendation> startExecution(
             @Parameter(description = "Recommendation ID")
             @PathVariable String id) {
@@ -242,6 +243,7 @@ public class SONController {
     @ApiResponse(responseCode = "200", description = "Execution result recorded")
     @ApiResponse(responseCode = "404", description = "Recommendation not found or not executing")
     @PostMapping("/{id}/execute/result")
+    @PreAuthorize(Roles.HAS_OPERATOR_OR_SERVICE)
     public ResponseEntity<SONRecommendation> recordResult(
             @Parameter(description = "Recommendation ID")
             @PathVariable String id,
@@ -291,6 +293,7 @@ public class SONController {
             description = "Creates a new SON recommendation. Typically called by AI service.")
     @ApiResponse(responseCode = "200", description = "Recommendation created")
     @PostMapping
+    @PreAuthorize(Roles.HAS_OPERATOR_OR_SERVICE)
     public ResponseEntity<SONRecommendation> create(
             @Valid @RequestBody CreateRecommendationRequest request) {
 
