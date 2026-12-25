@@ -120,6 +120,22 @@
                     <artifactId>jacoco-maven-plugin</artifactId>
                     <version>${jacoco.version}</version>
                 </plugin>
+                <!-- Contract tests. This plugin puts its own download library into Maven. From
+                     1.9.26 on, that library and Maven 3.9 use the same login cache, and the first
+                     build on a new computer stops with "BasicAuthCache cannot be cast to AuthCache".
+                     1.9.25 is the newest version that keeps to itself. -->
+                <plugin>
+                    <groupId>org.springframework.cloud</groupId>
+                    <artifactId>spring-cloud-contract-maven-plugin</artifactId>
+                    <version>${spring-cloud-contract.version}</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.maven.resolver</groupId>
+                            <artifactId>maven-resolver-transport-http</artifactId>
+                            <version>1.9.25</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
             </plugins>
         </pluginManagement>
         <plugins>
