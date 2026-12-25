@@ -335,7 +335,7 @@ class HTTPAdapter(ProtocolAdapter):
                 return jsonify({"error": "alarms field is required"}), 400
 
             # Convert JSON to Alarm objects
-            from alarm_correlation import AlarmSeverity
+            from service.alarm_correlation import AlarmSeverity
             alarms = []
             for alarm_data in data['alarms']:
                 # Map severity string to enum
@@ -1141,7 +1141,7 @@ class HTTPAdapter(ProtocolAdapter):
         if not SON_SCHEDULER_AVAILABLE:
             return jsonify({"error": "SON scheduler not available"}), 503
 
-        from son_functions import analyze_cells
+        from service.son_functions import analyze_cells
 
         # Test data with values that exceed thresholds:
         # - PRB > 80% for MLB (overloaded cells)
@@ -1205,13 +1205,13 @@ class HTTPAdapter(ProtocolAdapter):
         if not SON_SCHEDULER_AVAILABLE:
             return jsonify({"error": "SON scheduler not available"}), 503
 
-        from son_scheduler import get_son_scheduler
+        from service.son_scheduler import get_son_scheduler
 
         # Get the scheduler
         scheduler = get_son_scheduler()
 
         # Generate test recommendations
-        from son_functions import analyze_cells
+        from service.son_functions import analyze_cells
 
         test_cells = [
             {

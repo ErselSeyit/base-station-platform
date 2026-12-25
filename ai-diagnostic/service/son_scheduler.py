@@ -12,7 +12,7 @@ import time
 import requests
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
-from son_functions import analyze_cells, SONFunctionType
+from service.son_functions import analyze_cells
 
 logger = logging.getLogger(__name__)
 
